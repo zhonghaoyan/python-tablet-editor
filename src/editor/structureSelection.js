@@ -1,8 +1,10 @@
 import { EditorSelection, EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap } from "@codemirror/view";
+import { SelectionFeedback } from "./selectionFeedback.js";
 import { pythonStatementRange, pythonStatementSpan } from "./pythonSyntax.js";
 
 const highlight = Decoration.mark({ class: "cm-code-selection" });
+const prediction = Decoration.mark({ class: "cm-selection-prediction" });
 const changeTouchSelection = StateEffect.define();
 const touchSelection = StateField.define({
   create: () => null,
@@ -90,6 +92,7 @@ const TOUCH_FINISH_EVENTS = ["touchend", "touchcancel"];
 const gestures = ViewPlugin.fromClass(class {
   constructor(view) {
     this.view = view;
+    this.feedback = new SelectionFeedback(view, activeSelection);
     this.lastGutterTap = null;
     this.onClick = this.onClick.bind(this);
     this.onMouseDown = this.onMouseDown.bind(this);
@@ -270,6 +273,27 @@ const gestures = ViewPlugin.fromClass(class {
     this.ownedTouchId = null;
     this.suppressClick = false;
     if (event.button !== 0) return;
+    const handle = event.target.closest(".code-selection-handle");
+    if (handle) {
+      const range = activeSelection(this.view.state);
+      if (range.empty || isMenuInputLocked(this.view)) return;
+      const start = handle.dataset.selectionEndpoint === "start";
+      const rect = this.view.coordsAtPos(start ? range.from : range.to, start ? 1 : -1);
+      if (!rect) return;
+      event.preventDefault();
+      this.lastTextTap = null;
+      this.gesture = {
+        id: event.pointerId, pointerType: event.pointerType, action: "handle",
+        fixed: start ? range.to : range.from, intercept: true, surface: "code",
+        x: event.clientX, y: event.clientY,
+        caretOffset: {
+          x: (rect.left + rect.right) / 2 - event.clientX,
+          y: (rect.top + rect.bottom) / 2 - event.clientY,
+        },
+      };
+      this.view.dom.setPointerCapture?.(event.pointerId);
+      return;
+    }
     const surface = this.surface(event);
     if (!surface) return;
     if (surface === "code" && (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) return;
@@ -365,14 +389,22 @@ const gestures = ViewPlugin.fromClass(class {
       this.view.scrollDOM.scrollTop += gesture.lastY - event.clientY;
       gesture.lastY = event.clientY;
     }
-    if (gesture.action === "caret") {
+    if (gesture.action === "caret" || gesture.action === "handle") {
+      const handle = gesture.action === "handle";
       const position = this.view.posAtCoords({
         x: event.clientX + gesture.caretOffset.x,
         y: event.clientY + gesture.caretOffset.y,
       }, false);
-      if (position != null && position !== this.view.state.selection.main.head) {
-        this.view.dispatch({ selection: { anchor: position }, scrollIntoView: true, userEvent: "select.pointer" });
+      if (position == null) return;
+      const range = activeSelection(this.view.state);
+      if (handle && position !== gesture.fixed &&
+          (range.anchor !== gesture.fixed || range.head !== position)) {
+        this.view.dispatch({ ...touchSelectionSpec(gesture.fixed, position), scrollIntoView: true, userEvent: "select.pointer" });
+      } else if (!handle && position !== range.head) {
+        this.view.dispatch({ ...touchSelectionSpec(position), scrollIntoView: true, userEvent: "select.pointer" });
       }
+      const endpoint = handle ? activeSelection(this.view.state).head : position;
+      this.feedback.showMagnifier(endpoint, event.clientX, event.clientY, handle && endpoint > gesture.fixed ? -1 : 1, handle);
     }
     if (gesture.action === "text") {
       const head = this.position(event, "code");
@@ -412,7 +444,8 @@ const gestures = ViewPlugin.fromClass(class {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.id) return;
     this.stopHold();
-    if (gesture.action === "move" || gesture.action === "caret") this.pointermove(event);
+    if (["move", "caret", "handle"].includes(gesture.action)) this.pointermove(event);
+    this.feedback.hideMagnifier();
     this.gesture = null;
     this.suppressClick = gesture.intercept || Boolean(gesture.action);
     if (!this.suppressClick) return;
@@ -447,6 +480,7 @@ const gestures = ViewPlugin.fromClass(class {
 
   pointercancel(event) {
     if (event.pointerId !== this.gesture?.id) return;
+    this.feedback.hideMagnifier();
     this.stopHold();
     this.gesture = null;
     this.emit("structure-cancel");
@@ -475,6 +509,7 @@ const gestures = ViewPlugin.fromClass(class {
   }
 
   update(update) {
+    if (update.docChanged || update.selectionSet || update.geometryChanged || update.viewportChanged) this.feedback.refresh();
     if (!update.docChanged && activeSelection(update.startState).eq(activeSelection(update.state))) return;
     if (update.docChanged) this.lastGutterTap = null;
     if (this.gesture && !this.gesture.action) {
@@ -487,6 +522,7 @@ const gestures = ViewPlugin.fromClass(class {
   }
 
   destroy() {
+    this.feedback.destroy();
     this.view.dom.removeEventListener("click", this.onClick, true);
     this.view.dom.removeEventListener("mousedown", this.onMouseDown, true);
     this.stopHold();
@@ -539,7 +575,13 @@ export const structureSelection = [
   EditorState.transactionFilter.of(transaction =>
     transaction.startState.field(menuLocked) && (transaction.selection || transaction.docChanged)
       ? [] : transaction),
+  EditorView.editorAttributes.compute(["selection", touchSelection], state =>
+    activeSelection(state).empty ? {} : { class: "cm-has-code-selection" }),
   EditorView.decorations.compute(["selection", touchSelection], state => {
+    if (activeSelection(state).empty) {
+      const word = state.wordAt(state.selection.main.head);
+      return word && !word.empty ? Decoration.set([prediction.range(word.from, word.to)]) : Decoration.none;
+    }
     const owned = state.field(touchSelection);
     const ranges = owned ? [owned] : state.selection.ranges;
     return Decoration.set(ranges.filter(range => !range.empty)

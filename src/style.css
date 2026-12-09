@@ -979,3 +979,80 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 #editor .cm-keyboard-focused .cm-cursorLayer .cm-cursor {
   display: block;
 }
+
+#editor :is(.cm-focused, .cm-keyboard-focused) .cm-selection-prediction {
+  background: #e7f2ef;
+  border-radius: 3px;
+  padding-inline: 3px;
+  margin-inline: -3px;
+}
+
+#editor .cm-has-code-selection .cm-cursorLayer .cm-cursor,
+#editor .cm-has-code-selection .cm-selectionHandle {
+  display: none;
+}
+
+.code-selection-handle {
+  position: fixed;
+  z-index: 4;
+  width: 30px;
+  height: 24px;
+  transform: translateX(-50%);
+  touch-action: none;
+  cursor: grab;
+}
+
+.code-selection-handle[data-selection-endpoint="start"] {
+  transform: translate(-50%, -100%);
+}
+
+.code-selection-handle::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #12756f;
+  transform: translateX(-50%);
+}
+
+.code-selection-handle[data-selection-endpoint="start"]::before { bottom: 1px; }
+.code-selection-handle[data-selection-endpoint="end"]::before { top: 1px; }
+
+.code-magnifier {
+  position: fixed;
+  z-index: 10;
+  box-sizing: border-box;
+  width: 174px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fbfdfc;
+  box-shadow: 0 3px 14px #143f3340;
+  pointer-events: none;
+}
+
+#editor .code-magnifier .code-magnifier-strip {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  width: max-content;
+  height: auto;
+  overflow: visible;
+  transform-origin: top left;
+  white-space: pre;
+}
+
+.code-magnifier-marker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  background: #173a35;
+  transform: translate(-50%, -50%);
+}
+
+.code-magnifier-selection .code-magnifier-marker {
+  background: #12756f;
+}

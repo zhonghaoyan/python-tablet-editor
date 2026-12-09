@@ -149,24 +149,19 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
   }
 
   function commandItems(target) {
-    const items = [{ label: "Add", children: templateEntries(false, target) }];
-    const hasSelection = target == null && !activeSelection(view.state).empty;
-    if (hasSelection) {
-      items.push(
-        { label: "Move", run: startMove },
-        { label: "Wrap", children: templateEntries(true) },
-        { label: "Edit", children: [
-          { label: "Delete", run: () => void action("delete") },
-          { label: "Duplicate", run: () => void action("duplicate") },
-        ] },
-      );
-    }
-    if (hasSelection) {
-      items.push({ label: "Details", run() {
+    const hasSelection = !activeSelection(view.state).empty;
+    if (!hasSelection) return [{ label: "Add", children: templateEntries(false, target) }];
+    return [
+      { label: "Move", run: startMove },
+      { label: "Wrap", children: templateEntries(true) },
+      { label: "Edit", children: [
+        { label: "Delete", run: () => void action("delete") },
+        { label: "Duplicate", run: () => void action("duplicate") },
+      ] },
+      { label: "Details", run() {
         if (details.getAttribute("aria-expanded") !== "true") details.click();
-      } });
-    }
-    return items;
+      } },
+    ];
   }
 
   function getViewportBounds() {
