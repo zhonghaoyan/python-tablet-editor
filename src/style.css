@@ -877,6 +877,16 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
   stroke: #bdcfcc;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .code-hold-indicator .track {
+    animation: hold-acknowledge 120ms ease-out;
+  }
+}
+
+@keyframes hold-acknowledge {
+  from { stroke: #12756f; stroke-width: 5; }
+}
+
 .code-hold-indicator .progress {
   stroke: var(--accent);
   stroke-linecap: round;

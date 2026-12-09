@@ -4,9 +4,10 @@ import { pythonStatementRange, pythonStatementSpan } from "./pythonSyntax.js";
 const highlight = Decoration.mark({ class: "cm-code-selection" });
 
 const DOUBLE_TAP_MS = 350;
-const HOLD_MS = 420;
-const HOLD_FEEDBACK_DELAY_MS = 150;
+const HOLD_FEEDBACK_DELAY_MS = 200;
+const HOLD_PROGRESS_MS = 350;
 const CARET_TOUCH_SLOP = 12;
+const CARET_DRAG_THRESHOLD = 4;
 
 const gestures = ViewPlugin.fromClass(class {
   constructor(view) {
@@ -110,7 +111,7 @@ const gestures = ViewPlugin.fromClass(class {
     ring.setAttribute("aria-hidden", "true");
     ring.style.left = `${x}px`;
     ring.style.top = `${y}px`;
-    ring.style.setProperty("--hold-duration", `${HOLD_MS - HOLD_FEEDBACK_DELAY_MS}ms`);
+    ring.style.setProperty("--hold-duration", `${HOLD_PROGRESS_MS}ms`);
     for (const layer of ["track", "progress"]) {
       const arc = document.createElementNS(ring.namespaceURI, "circle");
       arc.setAttribute("class", layer);
@@ -184,7 +185,7 @@ const gestures = ViewPlugin.fromClass(class {
     if (intercept) this.view.dom.setPointerCapture?.(event.pointerId);
     if (surface === "gutter") return;
     this.lastGutterTap = null;
-    if (word || dragCaret) return;
+    if (word) return;
 
     pending.feedbackTimer = setTimeout(() => {
       if (this.gesture === pending) this.showHold(pending.x, pending.y);
@@ -194,9 +195,11 @@ const gestures = ViewPlugin.fromClass(class {
       this.stopHold();
       pending.action = "menu";
       if (!pending.intercept) this.view.dom.setPointerCapture?.(pending.id);
-      if (!pending.hitSelection) this.view.dispatch({ selection: { anchor: pending.from } });
+      if (!pending.hitSelection && !pending.caretOffset) {
+        this.view.dispatch({ selection: { anchor: pending.from } });
+      }
       this.emit("structure-menu", { x: pending.x, y: pending.y });
-    }, HOLD_MS);
+    }, HOLD_FEEDBACK_DELAY_MS + HOLD_PROGRESS_MS);
   }
 
   pointermove(event) {
@@ -204,7 +207,10 @@ const gestures = ViewPlugin.fromClass(class {
     if (!gesture || event.pointerId !== gesture.id) return;
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
-    if (!gesture.action && gesture.caretOffset && (dx || dy)) gesture.action = "caret";
+    if (!gesture.action && gesture.caretOffset && Math.hypot(dx, dy) >= CARET_DRAG_THRESHOLD) {
+      this.stopHold();
+      gesture.action = "caret";
+    }
     if (!gesture.action && (Math.hypot(dx, dy) >= 10 ||
         (gesture.surface === "code" && this.isGutterPoint(event)))) {
       this.stopHold();
