@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+    <title>Python Tablet Editor</title>
+  </head>
+  <body>
+    <main class="workspace">
+      <header class="editor-toolbar" aria-label="Editor controls">
+        <button id="toggle-project" class="toolbar-button" title="Project files" aria-label="Project files" aria-controls="project" aria-expanded="false"><span data-editor-icon="PanelLeft"></span></button>
+        <button id="undo-edit" class="toolbar-button" title="Undo" aria-label="Undo"><span data-editor-icon="Undo2"></span></button>
+        <button id="redo-edit" class="toolbar-button" title="Redo" aria-label="Redo"><span data-editor-icon="Redo2"></span></button>
+        <button id="comment-code" class="toolbar-button" title="Toggle comment" aria-label="Toggle comment" disabled><span data-editor-icon="Hash"></span></button>
+        <button id="toggle-details" class="toolbar-button" title="Details" aria-label="Details" aria-controls="details-panel" aria-expanded="false" disabled><span data-editor-icon="ListTree"></span></button>
+        <button id="run-file" class="toolbar-button" title="Run Python" aria-label="Run Python"><span data-editor-icon="Play"></span></button>
+        <span id="storage-status" role="status"></span>
+        <span id="code-status" role="status"></span>
+      </header>
+      <div class="workspace-body">
+        <aside id="project" aria-label="Project files" inert>
+          <div class="project-header">
+            <h2>Project files</h2>
+            <button id="close-project" aria-label="Close project files"><span data-editor-icon="X"></span></button>
+          </div>
+          <div class="project-actions" role="group" aria-label="File actions">
+            <button id="new-file" title="New file" aria-label="New file"><span data-editor-icon="FilePlus"></span></button>
+            <button id="new-folder" title="New folder" aria-label="New folder"><span data-editor-icon="FolderPlus"></span></button>
+
+          </div>
+          <div id="project-scroll">
+            <div class="entry-row root-row" data-folder="">
+              <button id="project-root" class="entry-select" aria-pressed="true" aria-controls="file-tree" aria-expanded="true">
+                <span class="entry-name">Project root</span><span class="entry-chevron" aria-hidden="true"></span>
+              </button>
+            </div>
+            <ul id="file-tree" aria-label="Files and folders"></ul>
+          </div>
+          <p id="project-status" role="status" hidden></p>
+        </aside>
+        <section class="work-area" aria-label="Editor workspace">
+          <nav id="file-tabs" aria-label="Open files" hidden></nav>
+          <div id="editor" aria-label="Python source editor"></div>
+          <p id="empty-editor" hidden>Open a file or create one from Project files.</p>
+          <section id="run-panel" aria-label="Python output" hidden>
+            <div class="output-bar">
+              <h2>Output</h2>
+              <span id="run-status" role="status"></span>
+              <button type="button" id="close-output" title="Close output" aria-label="Close output"><span data-editor-icon="X"></span></button>
+            </div>
+            <pre id="run-output" aria-label="Program output"></pre>
+          </section>
+          <section id="details-panel" aria-labelledby="details-title" hidden>
+            <header class="details-header">
+              <h2 id="details-title">Details</h2>
+              <button type="button" id="close-details" aria-label="Close details"><span data-editor-icon="X"></span></button>
+            </header>
+            <p id="details-summary"></p>
+            <div id="detail-items"></div>
+            <form id="detail-form" hidden>
+              <label>
+                <span id="detail-label"></span>
+                <input id="detail-name" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <select id="detail-operator"></select>
+              </label>
+              <button type="submit">Apply</button>
+              <button type="button" id="parameter-up" aria-label="Move parameter earlier" hidden><span data-editor-icon="ArrowUp"></span></button>
+              <button type="button" id="parameter-down" aria-label="Move parameter later" hidden><span data-editor-icon="ArrowDown"></span></button>
+              <p id="detail-error" role="alert"></p>
+            </form>
+          </section>
+          <p id="input-hint" role="status" hidden></p>
+          <div id="input-context" class="input-row" role="group" hidden></div>
+          <div id="symbol-keys" class="input-row" role="group" aria-label="Python symbols" hidden></div>
+        </section>
+        <button id="project-scrim" tabindex="-1" aria-label="Close project files" hidden></button>
+      </div>
+    </main>
+    <div id="code-menu" role="group" aria-label="Code commands" hidden></div>
+    <div id="insertion-caret" aria-hidden="true" hidden></div>
+    <div id="entry-menu" role="group" aria-label="File actions" hidden>
+      <button id="rename-entry" type="button"><span data-editor-icon="Pencil" data-size="16"></span>Rename</button>
+      <button id="move-entry" type="button"><span data-editor-icon="Move" data-size="16"></span>Move to…</button>
+      <button id="delete-entry" type="button"><span data-editor-icon="Trash2" data-size="16"></span>Delete</button>
+    </div>
+    <dialog id="file-dialog" aria-labelledby="dialog-title">
+      <form id="file-form">
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-message"></p>
+        <label id="name-field">Name <input id="entry-name" autocomplete="off"></label>
+        <label id="destination-field">Destination <select id="entry-destination"></select></label>
+        <p id="dialog-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-action">Cancel</button>
+          <button type="submit" id="confirm-action"></button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

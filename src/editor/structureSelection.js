@@ -1,0 +1,345 @@
+import { Decoration, EditorView, ViewPlugin } from "@codemirror/view";
+import { pythonStatementRange, pythonStatementSpan } from "./pythonSyntax.js";
+
+const highlight = Decoration.mark({ class: "cm-code-selection" });
+
+const DOUBLE_TAP_MS = 350;
+const HOLD_MS = 420;
+const HOLD_FEEDBACK_DELAY_MS = 150;
+
+const gestures = ViewPlugin.fromClass(class {
+  constructor(view) {
+    this.view = view;
+    this.lastGutterTap = null;
+    this.onClick = this.onClick.bind(this);
+    this.onMouseDown = this.onMouseDown.bind(this);
+    view.dom.addEventListener("click", this.onClick, true);
+    view.dom.addEventListener("mousedown", this.onMouseDown, true);
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture", "pointerleave"]) {
+      this[type] = this[type].bind(this);
+      view.dom.addEventListener(type, this[type]);
+    }
+    this.onMenuMove = ({ detail }) => {
+      if (this.gesture?.action !== "menu") return;
+      this.gesture.action = "move";
+      this.gesture.moveOrigin = detail;
+    };
+    view.dom.addEventListener("structure-menu-move", this.onMenuMove);
+    this.onTouchStart = event => {
+      if (event.touches.length > 1) {
+        if (this.gesture) this.pointercancel({ pointerId: this.gesture.id });
+        return;
+      }
+      if (this.gesture && event.cancelable) event.preventDefault();
+    };
+    view.dom.addEventListener("touchstart", this.onTouchStart, { passive: false });
+    this.onContextMenu = event => {
+      if (this.gesture || this.suppressClick || this.surface(event) === "gutter") event.preventDefault();
+    };
+    view.dom.addEventListener("contextmenu", this.onContextMenu);
+  }
+
+  hitTarget(event) {
+    return event.target === this.view.dom
+      ? document.elementFromPoint(event.clientX, event.clientY)
+      : event.target;
+  }
+
+  surface(event) {
+    if (this.isGutterPoint(event)) return "gutter";
+    const target = this.hitTarget(event);
+    if (target?.closest(".cm-gutters")) return "gutter";
+    if (target?.closest(".cm-content")) return "code";
+    return null;
+  }
+
+  isGutterPoint({ clientX, clientY }) {
+    const gutters = this.view.scrollDOM.querySelector(".cm-gutters");
+    if (!gutters) return false;
+    const { left, right, top, bottom } = gutters.getBoundingClientRect();
+    return clientX >= left && clientX < right && clientY >= top && clientY < bottom;
+  }
+
+  onMouseDown(event) {
+    if (this.gesture?.intercept || this.surface(event) === "gutter") event.preventDefault();
+  }
+
+  position(event, surface, preferHitLine = false) {
+    const { view } = this;
+    if (surface === "gutter") {
+      const block = view.lineBlockAtHeight(event.clientY - view.documentTop);
+      return view.state.doc.lineAt(block.from).from;
+    }
+    const position = view.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+    if (!preferHitLine) return position;
+    const target = this.hitTarget(event)?.closest(".cm-line");
+    if (!target || !view.contentDOM.contains(target)) return position;
+    const hit = view.state.doc.lineAt(view.posAtDOM(target, 0));
+    // Keep in-line character precision, but never let a coordinate near the
+    // edge of a rendered line silently resolve to a different line.
+    return position != null && position >= hit.from && position <= hit.to ? position : hit.from;
+  }
+
+  emit(type, detail) {
+    this.view.dom.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
+  }
+
+  showHold(x, y) {
+    const ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    ring.setAttribute("class", "code-hold-indicator");
+    ring.setAttribute("viewBox", "0 0 48 48");
+    ring.setAttribute("aria-hidden", "true");
+    ring.style.left = `${x}px`;
+    ring.style.top = `${y}px`;
+    ring.style.setProperty("--hold-duration", `${HOLD_MS - HOLD_FEEDBACK_DELAY_MS}ms`);
+    for (const layer of ["track", "progress"]) {
+      const arc = document.createElementNS(ring.namespaceURI, "circle");
+      arc.setAttribute("class", layer);
+      arc.setAttribute("cx", "24");
+      arc.setAttribute("cy", "24");
+      arc.setAttribute("r", "20");
+      arc.setAttribute("pathLength", "100");
+      ring.append(arc);
+    }
+    this.holdIndicator = ring;
+    document.body.append(ring);
+  }
+
+  stopHold() {
+    clearTimeout(this.gesture?.timer);
+    clearTimeout(this.gesture?.feedbackTimer);
+    this.holdIndicator?.remove();
+    this.holdIndicator = null;
+  }
+
+  lostpointercapture(event) {
+    this.pointercancel(event);
+  }
+
+  pointerleave(event) {
+    if (this.gesture && !this.gesture.intercept && !this.gesture.action) this.pointercancel(event);
+  }
+
+  pointerdown(event) {
+    if (!event.isPrimary) return;
+    this.suppressClick = false;
+    if (event.button !== 0) return;
+    const surface = this.surface(event);
+    if (!surface) return;
+    if (surface === "code" && (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) return;
+    if (this.hitTarget(event)?.closest(".cm-selectionHandle")) return;
+    const from = this.position(event, surface, true);
+    if (from == null) return;
+    const state = this.view.state;
+    const range = state.selection.main;
+    let hitSelection = range.from < range.to && from >= range.from && from <= range.to;
+    if (hitSelection && (from === range.from || from === range.to)) {
+      const start = from === range.from;
+      const edge = this.view.coordsAtPos(from, start ? 1 : -1);
+      if (edge) hitSelection = start ? event.clientX >= edge.left - 4 : event.clientX <= edge.right + 4;
+    }
+    const isTouch = event.pointerType === "touch";
+    const intercept = surface === "gutter" || isTouch || hitSelection;
+    const previousTap = this.lastTextTap;
+    this.lastTextTap = null;
+    const word = surface === "code" && isTouch && !hitSelection && previousTap &&
+      performance.now() - previousTap.time <= DOUBLE_TAP_MS &&
+      Math.hypot(event.clientX - previousTap.x, event.clientY - previousTap.y) <= 24
+      ? state.wordAt(from) : null;
+
+    const pending = this.gesture = {
+      id: event.pointerId, surface, from, x: event.clientX, y: event.clientY,
+      pointerType: event.pointerType, lastY: event.clientY, hitSelection, intercept, word,
+    };
+    if (intercept) this.view.dom.setPointerCapture?.(event.pointerId);
+    if (surface === "gutter") return;
+    this.lastGutterTap = null;
+    if (word) return;
+
+    pending.feedbackTimer = setTimeout(() => {
+      if (this.gesture === pending) this.showHold(pending.x, pending.y);
+    }, HOLD_FEEDBACK_DELAY_MS);
+    pending.timer = setTimeout(() => {
+      if (this.gesture !== pending) return;
+      this.stopHold();
+      pending.action = "menu";
+      if (!pending.intercept) this.view.dom.setPointerCapture?.(pending.id);
+      if (!pending.hitSelection) this.view.dispatch({ selection: { anchor: pending.from } });
+      this.emit("structure-menu", { x: pending.x, y: pending.y });
+    }, HOLD_MS);
+  }
+
+  pointermove(event) {
+    const gesture = this.gesture;
+    if (!gesture || event.pointerId !== gesture.id) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.action && (Math.hypot(dx, dy) >= 10 ||
+        (gesture.surface === "code" && this.isGutterPoint(event)))) {
+      this.stopHold();
+      if (gesture.surface === "gutter") {
+        gesture.action = Math.abs(dx) > Math.abs(dy) ? "indent" : "range";
+      } else if (!gesture.intercept) {
+        this.gesture = null;
+        return;
+      } else {
+        gesture.action = gesture.pointerType === "touch" && !gesture.word ? "scroll" : "text";
+      }
+    }
+    if (gesture.action === "scroll") {
+      this.view.scrollDOM.scrollTop += gesture.lastY - event.clientY;
+      gesture.lastY = event.clientY;
+    }
+    if (gesture.action === "text") {
+      const head = this.position(event, "code");
+      if (head != null) {
+        this.view.focus();
+        const word = gesture.word;
+        const anchor = word ? (head < word.from ? word.to : word.from) : gesture.from;
+        const end = word && head >= word.from ? Math.max(head, word.to) : head;
+        this.view.dispatch({ selection: { anchor, head: end }, userEvent: "select.pointer" });
+      }
+    }
+    if (gesture.action === "menu") {
+      this.emit("structure-menu-track", { x: event.clientX, y: event.clientY });
+    }
+    if (gesture.action === "move") {
+      if (Math.hypot(event.clientX - gesture.moveOrigin.x, event.clientY - gesture.moveOrigin.y) < 8) {
+        this.emit("structure-move-preview", { position: null });
+        return;
+      }
+      const target = this.view.scrollDOM.getBoundingClientRect();
+      if (event.clientY < target.top || event.clientY > target.bottom ||
+          event.clientX < target.left || event.clientX > target.right) {
+        this.emit("structure-move-preview", { position: null });
+      } else {
+        this.emit("structure-move-preview", { position: this.position(event, "code") });
+      }
+    }
+    if (gesture.action === "range") {
+      const to = this.position(event, gesture.surface);
+      if (to == null) return;
+      const range = pythonStatementSpan(this.view.state, gesture.from, to);
+      if (range) setStatementRange(this.view, range);
+    }
+  }
+
+  pointerup(event) {
+    const gesture = this.gesture;
+    if (!gesture || event.pointerId !== gesture.id) return;
+    this.stopHold();
+    if (gesture.action === "move") this.pointermove(event);
+    this.gesture = null;
+    this.suppressClick = gesture.intercept || Boolean(gesture.action);
+    if (!this.suppressClick) return;
+    if (!gesture.action && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 10) {
+      if (gesture.surface === "gutter") {
+        this.selectGutter(gesture.from);
+        if (gesture.pointerType === "mouse") this.view.focus();
+      } else {
+        if (gesture.pointerType === "touch" && !gesture.word) {
+          this.lastTextTap = { x: gesture.x, y: gesture.y, time: performance.now() };
+        }
+        const selection = gesture.word
+          ? { anchor: gesture.word.from, head: gesture.word.to }
+          : { anchor: gesture.from };
+        this.view.dispatch({ selection, userEvent: "select.pointer" });
+        this.view.focus();
+      }
+    }
+    if (gesture.action) this.lastGutterTap = null;
+    if (gesture.action === "menu") {
+      this.emit("structure-menu-release", { x: event.clientX, y: event.clientY });
+    }
+    if (gesture.action === "move") this.emit("structure-move-end");
+    if (gesture.action === "indent") {
+      const distance = event.clientX - gesture.x;
+      if (Math.abs(distance) >= 24) {
+        if (!selectedStatement(this.view.state)) this.selectGutter(gesture.from);
+        this.emit("structure-indent", { direction: Math.sign(distance) });
+      }
+    }
+  }
+
+  pointercancel(event) {
+    if (event.pointerId !== this.gesture?.id) return;
+    this.stopHold();
+    this.gesture = null;
+    this.emit("structure-cancel");
+  }
+
+  onClick(event) {
+    const surface = this.surface(event);
+    if (!this.suppressClick && surface !== "gutter") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.suppressClick) {
+      this.suppressClick = false;
+      return;
+    }
+    this.selectGutter(this.position(event, "gutter"));
+  }
+
+  selectGutter(position) {
+    const { state } = this.view;
+    const line = state.doc.lineAt(position);
+    const previous = this.lastGutterTap;
+    const now = performance.now();
+    const enclosing = previous?.line === line.number && now - previous.time <= DOUBLE_TAP_MS;
+    this.lastGutterTap = enclosing ? null : { line: line.number, time: now };
+    setStatementRange(this.view, pythonStatementRange(state, position, enclosing), position);
+  }
+
+  update(update) {
+    if (!update.docChanged && !update.selectionSet) return;
+    if (update.docChanged) this.lastGutterTap = null;
+    if (this.gesture && !this.gesture.action) {
+      const current = update.state.selection.main;
+      if (!update.docChanged && !this.gesture.intercept && current.empty &&
+          current.head === this.gesture.from) return;
+      this.stopHold();
+      this.gesture = null;
+    }
+  }
+
+  destroy() {
+    this.view.dom.removeEventListener("click", this.onClick, true);
+    this.view.dom.removeEventListener("mousedown", this.onMouseDown, true);
+    this.stopHold();
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture", "pointerleave"]) {
+      this.view.dom.removeEventListener(type, this[type]);
+    }
+    this.view.dom.removeEventListener("contextmenu", this.onContextMenu);
+    this.view.dom.removeEventListener("structure-menu-move", this.onMenuMove);
+    this.view.dom.removeEventListener("touchstart", this.onTouchStart);
+  }
+});
+
+export const structureSelection = [
+  gestures,
+  EditorView.decorations.compute(["selection"], state => Decoration.set(
+    state.selection.ranges.filter(range => !range.empty)
+      .map(range => highlight.range(range.from, range.to)),
+  )),
+];
+
+const statementSelections = new WeakMap();
+
+export function selectedStatement(state) {
+  const range = state.selection.main;
+  if (range.empty) return null;
+  if (statementSelections.has(state)) return statementSelections.get(state);
+  const text = state.sliceDoc(range.from, range.to);
+  const from = range.from + text.length - text.trimStart().length;
+  const to = range.from + text.trimEnd().length;
+  const span = from < to ? pythonStatementSpan(state, from, to - 1) : null;
+  const result = span?.from === from && span.to === to ? range : null;
+  statementSelections.set(state, result);
+  return result;
+}
+
+export function setStatementRange(view, range, caret = view.state.selection.main.head) {
+  view.dispatch({
+    selection: range ? { anchor: range.from, head: range.to } : { anchor: caret },
+  });
+}
