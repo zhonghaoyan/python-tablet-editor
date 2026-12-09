@@ -8,6 +8,8 @@ const HOLD_FEEDBACK_DELAY_MS = 200;
 const HOLD_PROGRESS_MS = 350;
 const CARET_TOUCH_SLOP = 12;
 const CARET_DRAG_THRESHOLD = 4;
+const EDITOR_POINTER_EVENTS = ["pointerdown", "pointermove", "lostpointercapture", "pointerleave"];
+const DOCUMENT_POINTER_EVENTS = ["pointerup", "pointercancel"];
 
 const gestures = ViewPlugin.fromClass(class {
   constructor(view) {
@@ -17,10 +19,22 @@ const gestures = ViewPlugin.fromClass(class {
     this.onMouseDown = this.onMouseDown.bind(this);
     view.dom.addEventListener("click", this.onClick, true);
     view.dom.addEventListener("mousedown", this.onMouseDown, true);
-    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture", "pointerleave"]) {
+    for (const type of EDITOR_POINTER_EVENTS) {
       this[type] = this[type].bind(this);
       view.dom.addEventListener(type, this[type]);
     }
+    // A caret interaction can release on a target outside the editor.
+    for (const type of DOCUMENT_POINTER_EVENTS) {
+      this[type] = this[type].bind(this);
+      view.dom.ownerDocument.addEventListener(type, this[type], true);
+    }
+    this.onCompletedClick = event => {
+      const gesture = this.gesture;
+      if (event.detail > 0 && gesture?.pointerType === "touch" && !gesture.action) {
+        this.pointercancel({ pointerId: gesture.id });
+      }
+    };
+    view.dom.ownerDocument.addEventListener("click", this.onCompletedClick, true);
     this.onMenuMove = ({ detail }) => {
       if (this.gesture?.action !== "menu") return;
       this.gesture.action = "move";
@@ -40,14 +54,13 @@ const gestures = ViewPlugin.fromClass(class {
     this.onTouchFinish = event => {
       const gesture = this.gesture;
       if (gesture?.pointerType !== "touch") return;
-      const touch = gesture.touchId == null
-        ? (event.touches.length === 0 ? event.changedTouches[0] : null)
-        : Array.from(event.changedTouches).find(item => item.identifier === gesture.touchId);
-      if (!touch) return;
+      const touch = Array.from(event.changedTouches).find(item => item.identifier === gesture.touchId);
+      if (!touch && event.touches.length !== 0) return;
       // The native caret may retarget the release away from the editor.
       // The pointer handlers clear the gesture, so either event can finish it once.
-      const end = { pointerId: gesture.id, clientX: touch.clientX, clientY: touch.clientY };
-      if (event.type === "touchcancel") this.pointercancel(end);
+      const released = touch ?? event.changedTouches[0];
+      const end = { pointerId: gesture.id, clientX: released?.clientX, clientY: released?.clientY };
+      if (!released || event.type === "touchcancel") this.pointercancel(end);
       else this.pointerup(end);
     };
     for (const type of ["touchend", "touchcancel"]) {
@@ -352,9 +365,13 @@ const gestures = ViewPlugin.fromClass(class {
     this.view.dom.removeEventListener("click", this.onClick, true);
     this.view.dom.removeEventListener("mousedown", this.onMouseDown, true);
     this.stopHold();
-    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture", "pointerleave"]) {
+    for (const type of EDITOR_POINTER_EVENTS) {
       this.view.dom.removeEventListener(type, this[type]);
     }
+    for (const type of DOCUMENT_POINTER_EVENTS) {
+      this.view.dom.ownerDocument.removeEventListener(type, this[type], true);
+    }
+    this.view.dom.ownerDocument.removeEventListener("click", this.onCompletedClick, true);
     this.view.dom.removeEventListener("contextmenu", this.onContextMenu);
     this.view.dom.removeEventListener("structure-menu-move", this.onMenuMove);
     this.view.dom.removeEventListener("touchstart", this.onTouchStart);
