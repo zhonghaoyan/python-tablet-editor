@@ -72,11 +72,11 @@ export function commentSelection(view) {
   return true;
 }
 
-export function templateEdit(view, kind, wrap = false) {
+export function templateEdit(view, kind, wrap = false, position = null) {
   if (!Object.hasOwn(templates, kind)) return false;
   const state = view.state;
   const selected = selectedStatement(state);
-  const target = selected ?? state.selection.main;
+  const target = position == null ? selected ?? state.selection.main : { from: position, to: position };
   if (wrap && target.empty) return false;
   const bounds = lineRange(state, target);
   const first = state.doc.lineAt(bounds.from);
@@ -134,7 +134,7 @@ export function moveStatement(view, position) {
 
 export function createCodeActions(view, notify) {
   let clipboard = null;
-  return async action => {
+  return async (action, position = null) => {
     const state = view.state;
     const { range, text } = selectionText(view);
     if (action === "paste") {
@@ -145,7 +145,8 @@ export function createCodeActions(view, notify) {
       }
       if (!value) return notify("Clipboard is empty or unavailable.");
       if (view.state !== state) return notify("Selection changed before paste.");
-      edit(view, { from: range.from, to: range.to, insert: value });
+      if (position == null) edit(view, { from: range.from, to: range.to, insert: value });
+      else edit(view, { from: position, to: position, insert: value }, position + value.length);
       return;
     }
     if (!text) return notify("Select code first.");

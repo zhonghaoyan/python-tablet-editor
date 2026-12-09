@@ -1,7 +1,27 @@
+import { EditorState, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin } from "@codemirror/view";
 import { pythonStatementRange, pythonStatementSpan } from "./pythonSyntax.js";
 
 const highlight = Decoration.mark({ class: "cm-code-selection" });
+const changeMenuLock = StateEffect.define();
+const menuLocked = StateField.define({
+  create: () => false,
+  update(value, transaction) {
+    for (const effect of transaction.effects) {
+      if (effect.is(changeMenuLock)) return effect.value;
+    }
+    return value;
+  },
+});
+
+export function lockMenuInput(view, locked) {
+  if (view.state.field(menuLocked) === locked) return;
+  // An explicit selection on unlock also syncs the native DOM selection.
+  view.dispatch({
+    effects: changeMenuLock.of(locked),
+    ...(locked ? {} : { selection: view.state.selection, filter: false }),
+  });
+}
 
 const DOUBLE_TAP_MS = 350;
 const HOLD_FEEDBACK_DELAY_MS = 200;
@@ -44,6 +64,10 @@ const gestures = ViewPlugin.fromClass(class {
     view.dom.addEventListener("structure-menu-move", this.onMenuMove);
     this.onTouchStart = event => {
       if (event.touches.length > 1) {
+        if (this.gesture?.action === "menu") {
+          if (event.cancelable) event.preventDefault();
+          return;
+        }
         if (this.gesture) this.pointercancel({ pointerId: this.gesture.id });
         return;
       }
@@ -231,10 +255,10 @@ const gestures = ViewPlugin.fromClass(class {
       this.stopHold();
       pending.action = "menu";
       if (!pending.intercept) this.view.dom.setPointerCapture?.(pending.id);
-      if (!pending.hitSelection && !pending.caretOffset) {
-        this.view.dispatch({ selection: { anchor: pending.from } });
-      }
-      this.emit("structure-menu", { x: pending.x, y: pending.y });
+      this.emit("structure-menu", {
+        x: pending.x, y: pending.y,
+        target: pending.hitSelection || pending.caretOffset ? null : pending.from,
+      });
     }, HOLD_FEEDBACK_DELAY_MS + HOLD_PROGRESS_MS);
   }
 
@@ -410,6 +434,10 @@ const gestures = ViewPlugin.fromClass(class {
 
 export const structureSelection = [
   gestures,
+  menuLocked,
+  EditorState.transactionFilter.of(transaction =>
+    transaction.startState.field(menuLocked) && (transaction.selection || transaction.docChanged)
+      ? [] : transaction),
   EditorView.decorations.compute(["selection"], state => Decoration.set(
     state.selection.ranges.filter(range => !range.empty)
       .map(range => highlight.range(range.from, range.to)),

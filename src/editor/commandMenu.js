@@ -1,5 +1,6 @@
 import { editorIcon } from "../icons.js";
 import { createCodeActions, indentStatements, moveStatement, templateEdit, templates } from "./codeActions.js";
+import { lockMenuInput } from "./structureSelection.js";
 import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER } from "./fanGeometry.js";
 
 const icons = {
@@ -32,6 +33,7 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
     clearPending();
     menu.hidden = true;
     held = false;
+    lockMenuInput(view, false);
     branch = null;
     active = null;
     secondary = [];
@@ -134,9 +136,9 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
     sector.run();
   }
 
-  function templateEntries(wrap) {
+  function templateEntries(wrap, target = null) {
     return Object.keys(templates).map(label => ({ label, run() {
-      if (!templateEdit(view, label, wrap)) notify("Select text to wrap.");
+      if (!templateEdit(view, label, wrap, target)) notify("Select text to wrap.");
     } }));
   }
 
@@ -147,9 +149,9 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
     notify("Drop at the insertion caret.");
   }
 
-  function commandItems() {
-    const items = [{ label: "Add", children: templateEntries(false) }];
-    const hasSelection = !view.state.selection.main.empty;
+  function commandItems(target) {
+    const items = [{ label: "Add", children: templateEntries(false, target) }];
+    const hasSelection = target == null && !view.state.selection.main.empty;
     if (hasSelection) {
       items.push(
         { label: "Move", run: startMove },
@@ -158,7 +160,7 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
     }
     const edits = hasSelection ? ["copy", "cut", "paste", "delete", "duplicate"] : ["paste"];
     items.push({ label: "Edit", children: edits.map(name => ({
-      label: name[0].toUpperCase() + name.slice(1), run: () => void action(name),
+      label: name[0].toUpperCase() + name.slice(1), run: () => void action(name, target),
     })) });
     if (hasSelection) {
       items.push({ label: "Details", run() {
@@ -184,7 +186,7 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
     active = null;
     secondary = [];
     backedOut = null;
-    const items = commandItems();
+    const items = commandItems(position.target);
     const viewportBounds = getViewportBounds();
     for (const item of items) {
       if (item.children) item.children.push({ label: "Back", back: true });
@@ -206,6 +208,7 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
     menu.replaceChildren(drawing);
     drawIcons(primary, primaryBand.inner, primaryBand.outer);
     menu.hidden = false;
+    lockMenuInput(view, true);
   }
 
   function clearPending() {
@@ -321,11 +324,23 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
   view.dom.addEventListener("structure-cancel", cancel);
   view.dom.addEventListener("structure-indent", event => indentStatements(view, event.detail.direction));
   document.addEventListener("pointerdown", event => {
-    if (!menu.contains(event.target)) close();
-  });
+    if (!held) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   document.addEventListener("keydown", event => {
+    if (!held) return;
+    event.preventDefault();
+    event.stopPropagation();
     if (event.key === "Escape") cancel();
-  });
+  }, true);
+  for (const type of ["beforeinput", "copy", "cut", "paste", "contextmenu", "selectstart"]) {
+    view.dom.addEventListener(type, event => {
+      if (!held) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+  }
   window.addEventListener("resize", cancel);
   return { cancel };
 }
