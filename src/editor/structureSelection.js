@@ -10,6 +10,7 @@ const CARET_TOUCH_SLOP = 12;
 const CARET_DRAG_THRESHOLD = 4;
 const EDITOR_POINTER_EVENTS = ["pointerdown", "pointermove", "lostpointercapture", "pointerleave"];
 const DOCUMENT_POINTER_EVENTS = ["pointerup", "pointercancel"];
+const TOUCH_FINISH_EVENTS = ["touchend", "touchcancel"];
 
 const gestures = ViewPlugin.fromClass(class {
   constructor(view) {
@@ -30,7 +31,7 @@ const gestures = ViewPlugin.fromClass(class {
     }
     this.onCompletedClick = event => {
       const gesture = this.gesture;
-      if (event.detail > 0 && gesture?.pointerType === "touch" && !gesture.action) {
+      if (event.detail > 0 && gesture?.pointerType === "touch") {
         this.pointercancel({ pointerId: gesture.id });
       }
     };
@@ -48,9 +49,17 @@ const gestures = ViewPlugin.fromClass(class {
       }
       if (this.gesture?.pointerType !== "touch") return;
       this.gesture.touchId = event.changedTouches?.[0]?.identifier ?? event.touches[0]?.identifier;
-      if (event.cancelable) event.preventDefault();
+      if (view.dom.contains(event.target) && event.cancelable) event.preventDefault();
     };
-    view.dom.addEventListener("touchstart", this.onTouchStart, { passive: false });
+    view.dom.ownerDocument.addEventListener("touchstart", this.onTouchStart, { capture: true, passive: false });
+    this.onTouchMove = event => {
+      const gesture = this.gesture;
+      if (gesture?.touchId == null) return;
+      const touch = Array.from(event.changedTouches).find(item => item.identifier === gesture.touchId);
+      if (!touch || (touch.clientX === gesture.lastPointerX && touch.clientY === gesture.lastPointerY)) return;
+      this.pointermove({ pointerId: gesture.id, clientX: touch.clientX, clientY: touch.clientY });
+    };
+    view.dom.ownerDocument.addEventListener("touchmove", this.onTouchMove, { capture: true, passive: true });
     this.onTouchFinish = event => {
       const gesture = this.gesture;
       if (gesture?.pointerType !== "touch") return;
@@ -63,9 +72,13 @@ const gestures = ViewPlugin.fromClass(class {
       if (!released || event.type === "touchcancel") this.pointercancel(end);
       else this.pointerup(end);
     };
-    for (const type of ["touchend", "touchcancel"]) {
+    for (const type of TOUCH_FINISH_EVENTS) {
       view.dom.ownerDocument.addEventListener(type, this.onTouchFinish, { capture: true, passive: true });
     }
+    this.onWindowBlur = () => {
+      if (this.gesture) this.pointercancel({ pointerId: this.gesture.id });
+    };
+    view.dom.ownerDocument.defaultView?.addEventListener("blur", this.onWindowBlur);
     this.onContextMenu = event => {
       if (this.gesture || this.suppressClick || this.surface(event) === "gutter") event.preventDefault();
     };
@@ -200,11 +213,21 @@ const gestures = ViewPlugin.fromClass(class {
     this.lastGutterTap = null;
     if (word) return;
 
+    // On touch devices, an isolated caret PointerEvent must not start a hold.
+    // Require the corresponding contact before showing feedback or opening.
+    const needsTouchContact = dragCaret &&
+      this.view.dom.ownerDocument.defaultView?.navigator.maxTouchPoints > 0;
+    const canOpenMenu = () => this.gesture === pending &&
+      (!needsTouchContact || pending.touchId != null);
     pending.feedbackTimer = setTimeout(() => {
-      if (this.gesture === pending) this.showHold(pending.x, pending.y);
+      if (canOpenMenu()) this.showHold(pending.x, pending.y);
     }, HOLD_FEEDBACK_DELAY_MS);
     pending.timer = setTimeout(() => {
       if (this.gesture !== pending) return;
+      if (!canOpenMenu()) {
+        this.pointercancel({ pointerId: pending.id });
+        return;
+      }
       this.stopHold();
       pending.action = "menu";
       if (!pending.intercept) this.view.dom.setPointerCapture?.(pending.id);
@@ -218,6 +241,8 @@ const gestures = ViewPlugin.fromClass(class {
   pointermove(event) {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.id) return;
+    gesture.lastPointerX = event.clientX;
+    gesture.lastPointerY = event.clientY;
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
     if (!gesture.action && gesture.caretOffset && Math.hypot(dx, dy) >= CARET_DRAG_THRESHOLD) {
@@ -374,8 +399,10 @@ const gestures = ViewPlugin.fromClass(class {
     this.view.dom.ownerDocument.removeEventListener("click", this.onCompletedClick, true);
     this.view.dom.removeEventListener("contextmenu", this.onContextMenu);
     this.view.dom.removeEventListener("structure-menu-move", this.onMenuMove);
-    this.view.dom.removeEventListener("touchstart", this.onTouchStart);
-    for (const type of ["touchend", "touchcancel"]) {
+    this.view.dom.ownerDocument.removeEventListener("touchstart", this.onTouchStart, true);
+    this.view.dom.ownerDocument.removeEventListener("touchmove", this.onTouchMove, true);
+    this.view.dom.ownerDocument.defaultView?.removeEventListener("blur", this.onWindowBlur);
+    for (const type of TOUCH_FINISH_EVENTS) {
       this.view.dom.ownerDocument.removeEventListener(type, this.onTouchFinish, true);
     }
   }
