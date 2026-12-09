@@ -768,6 +768,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 
 #editor .cm-content {
   padding-block: 0.5rem;
+  -webkit-touch-callout: none;
 }
 
 #editor .cm-line {
