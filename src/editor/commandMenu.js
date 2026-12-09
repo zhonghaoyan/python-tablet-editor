@@ -1,11 +1,10 @@
 import { editorIcon } from "../icons.js";
-import { createCodeActions, indentStatements, moveStatement, templateEdit, templates } from "./codeActions.js";
+import { indentStatements, moveStatement, templateEdit, templates } from "./codeActions.js";
 import { activeSelection, lockMenuInput } from "./structureSelection.js";
 import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER } from "./fanGeometry.js";
 
 const icons = {
-  Move: "Move", Edit: "Pencil", Details: "ListTree", Copy: "Copy", Cut: "Scissors",
-  Paste: "Clipboard", Delete: "Trash2", Duplicate: "CopyPlus",
+  Move: "Move", Edit: "Pencil", Details: "ListTree", Delete: "Trash2", Duplicate: "CopyPlus",
 };
 
 const primaryBand = { inner: 36, outer: PRIMARY_FAN_OUTER };
@@ -13,7 +12,7 @@ const MENU_HIT_SLOP = 5;
 const PRIMARY_DELAY_MS = 200;
 const BACK_DELAY_MS = 180;
 
-export function installCommandMenu({ view, menu, caret, details, status }) {
+export function installCommandMenu({ view, action, menu, caret, details, status }) {
   let insertion = null;
   let held = false;
   let center;
@@ -28,7 +27,6 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
   let dwellRing;
   let pointer;
   const notify = message => { status.textContent = message; };
-  const action = createCodeActions(view, notify);
 
   function close() {
     clearPending();
@@ -157,12 +155,12 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
       items.push(
         { label: "Move", run: startMove },
         { label: "Wrap", children: templateEntries(true) },
+        { label: "Edit", children: [
+          { label: "Delete", run: () => void action("delete") },
+          { label: "Duplicate", run: () => void action("duplicate") },
+        ] },
       );
     }
-    const edits = hasSelection ? ["copy", "cut", "paste", "delete", "duplicate"] : ["paste"];
-    items.push({ label: "Edit", children: edits.map(name => ({
-      label: name[0].toUpperCase() + name.slice(1), run: () => void action(name, target),
-    })) });
     if (hasSelection) {
       items.push({ label: "Details", run() {
         if (details.getAttribute("aria-expanded") !== "true") details.click();

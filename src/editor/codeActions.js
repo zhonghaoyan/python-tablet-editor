@@ -134,19 +134,17 @@ export function moveStatement(view, position) {
 
 export function createCodeActions(view, notify) {
   let clipboard = null;
-  return async (action, position = null) => {
+  return async action => {
     const state = view.state;
     const { range, text } = selectionText(view);
     if (action === "paste") {
       let value = clipboard;
-      if (value === null) {
-        try { value = await navigator.clipboard?.readText(); }
-        catch { /* The browser may deny clipboard access. */ }
-      }
+      try { value = (await navigator.clipboard?.readText()) ?? value; }
+      catch { /* The browser may deny clipboard access. */ }
       if (!value) return notify("Clipboard is empty or unavailable.");
       if (view.state !== state) return notify("Selection changed before paste.");
-      if (position == null) edit(view, { from: range.from, to: range.to, insert: value }, range.from + value.length);
-      else edit(view, { from: position, to: position, insert: value }, position + value.length);
+      value = value.replace(/\r\n?/g, "\n");
+      edit(view, { from: range.from, to: range.to, insert: value }, range.from + value.length);
       return;
     }
     if (!text) return notify("Select code first.");

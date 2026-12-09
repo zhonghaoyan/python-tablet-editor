@@ -1,6 +1,6 @@
 import { editorIcon, mountEditorIcons } from "./icons.js";
 import { installCommandMenu } from "./editor/commandMenu.js";
-import { commentSelection } from "./editor/codeActions.js";
+import { commentSelection, createCodeActions } from "./editor/codeActions.js";
 import { keyboardProxy } from "./editor/keyboardInput.js";
 import { installInputAssist } from "./editor/inputAssist.js";
 import { undo, redo, undoDepth, redoDepth } from "@codemirror/commands";
@@ -10,7 +10,7 @@ import { createEditor, createEditorState } from "./editor/createEditor.js";
 import { loadProject, saveProject, childrenOf, contains, entryPath } from "./project.js";
 import { installProjectDrag } from "./projectDrag.js";
 import { createDetailsPanel } from "./editor/detailsPanel.js";
-import { structureSelection } from "./editor/structureSelection.js";
+import { activeSelection, isMenuInputLocked, structureSelection } from "./editor/structureSelection.js";
 import structureTest from "../examples/structure_selection_test.py?raw";
 import sample from "./sample.py?raw";
 import "./style.css";
@@ -28,7 +28,7 @@ let menuEntry = null;
 
 const useKeyboardProxy = new URLSearchParams(window.location.search).get("input") === "proxy";
 const editorExtensions = [structureSelection, useKeyboardProxy ? keyboardProxy : [], EditorView.updateListener.of(update => {
-  refreshHistory(update.state);
+  refreshEditorButtons(update.state);
   inputAssist.refresh(update.state, Boolean(project.active));
   details.refresh(update.state, Boolean(project.active));
   if (!update.docChanged) return;
@@ -78,13 +78,23 @@ const inputAssist = installInputAssist({
   context: element("input-context"),
   hint: element("input-hint"),
 });
+const codeStatus = element("code-status");
+const codeAction = createCodeActions(editor, message => { codeStatus.textContent = message; });
 const commands = installCommandMenu({
   view: editor,
+  action: codeAction,
   menu: element("code-menu"),
   caret: element("insertion-caret"),
-  status: element("code-status"),
+  status: codeStatus,
   details: element("toggle-details"),
 });
+for (const action of ["copy", "cut", "paste"]) {
+  const button = element(`${action}-code`);
+  button.addEventListener("pointerdown", event => event.preventDefault());
+  button.addEventListener("click", () => {
+    if (!button.disabled && !isMenuInputLocked(editor)) void codeAction(action);
+  });
+}
 element("comment-code").addEventListener("click", () => commentSelection(editor));
 if (window.visualViewport) {
   const sizeWorkspace = () => {
@@ -94,9 +104,13 @@ if (window.visualViewport) {
   sizeWorkspace();
 }
 
-function refreshHistory(state) {
+function refreshEditorButtons(state) {
   element("undo-edit").disabled = !project.active || undoDepth(state) === 0;
   element("redo-edit").disabled = !project.active || redoDepth(state) === 0;
+  const hasSelection = Boolean(project.active) && !activeSelection(state).empty;
+  element("copy-code").disabled = !hasSelection;
+  element("cut-code").disabled = !hasSelection;
+  element("paste-code").disabled = !project.active;
 }
 
 element("undo-edit").addEventListener("click", () => undo(editor));
@@ -117,7 +131,7 @@ function showFile(id) {
   }
   element("editor").hidden = !entry;
   element("empty-editor").hidden = Boolean(entry);
-  refreshHistory(editor.state);
+  refreshEditorButtons(editor.state);
   inputAssist.refresh(editor.state, Boolean(entry));
   element("comment-code").disabled = !entry;
   details.refresh(editor.state, Boolean(entry));

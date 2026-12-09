@@ -726,7 +726,7 @@ dialog input, dialog select {
 }
 
 @media (max-width: 28rem) {
-  .editor-toolbar { gap: 0.05rem; padding-inline: 0.15rem; }
+  .editor-toolbar { flex-wrap: wrap; gap: 0.05rem; padding-inline: 0.15rem; }
   .editor-toolbar .toolbar-button { flex-basis: 2.45rem; }
 }
 

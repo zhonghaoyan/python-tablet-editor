@@ -43,7 +43,7 @@ Run executes the current file in a Pyodide web worker. It needs an internet conn
 
 Click, double-click, or drag in the code as in a regular text editor. Tap a line number to select its complete Python statement. For a compound header, the selection also includes its body. Double-tap a line number within 350 ms to select the nearest enclosing compound statement. Drag vertically along the line numbers to select multiple statements.
 
-Hold in the code area for about 420 ms to open the radial menu, then slide to a command and release. With no selection, use Add or Paste at the touched position. With a selection, hold inside it to see the rest of the commands. Move and Wrap accept partial selections. A Move dropped inside its original selection uses the touched character offset in the resulting document, up to the end of the remaining text. Details shows editable Python tokens contained in the selection.
+Use the toolbar icons to copy or cut a selection. Paste replaces the selection or inserts at the caret. Hold in the code area for about 550 ms to open the radial menu, then slide to a command and release. With no selection, use Add at the touched position. With a selection, hold inside it to see the rest of the commands. Move and Wrap accept partial selections. A Move dropped inside its original selection uses the touched character offset in the resulting document, up to the end of the remaining text. Details shows editable Python tokens contained in the selection.
 
 A fresh browser workspace contains `structure_selection_test.py`. The same file is available in `examples/`. If you already have files saved in this browser, create a file with that name and paste the fixture into it. Suggested checks:
 
