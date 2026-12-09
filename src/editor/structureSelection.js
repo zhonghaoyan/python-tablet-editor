@@ -219,7 +219,7 @@ const gestures = ViewPlugin.fromClass(class {
     const intercept = surface === "gutter" || isTouch || hitSelection;
     const previousTap = this.lastTextTap;
     this.lastTextTap = null;
-    const word = surface === "code" && isTouch && !hitSelection && previousTap &&
+    const word = surface === "code" && isTouch && range.empty && previousTap &&
       performance.now() - previousTap.time <= DOUBLE_TAP_MS &&
       Math.hypot(event.clientX - previousTap.x, event.clientY - previousTap.y) <= 24
       ? state.wordAt(from) : null;
@@ -399,7 +399,7 @@ const gestures = ViewPlugin.fromClass(class {
   }
 
   update(update) {
-    if (!update.docChanged && !update.selectionSet) return;
+    if (!update.docChanged && update.startState.selection.eq(update.state.selection)) return;
     if (update.docChanged) this.lastGutterTap = null;
     if (this.gesture && !this.gesture.action) {
       const current = update.state.selection.main;

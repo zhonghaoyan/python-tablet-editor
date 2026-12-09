@@ -175,7 +175,7 @@ export function commandFan(entries, center, viewport, primaryRadius) {
   return { layout, sectors: sectors.map(sector => ({ ...sector, submenu: plans.get(sector.label) })) };
 }
 
-export function barAt(bars, x, y) {
+export function barAt(bars, x, y, tolerance = 0) {
   return bars.find(bar => {
     const dx = x - bar.x;
     const dy = y - bar.y;
@@ -183,6 +183,6 @@ export function barAt(bars, x, y) {
     const along = Math.abs(dx * Math.cos(angle) + dy * Math.sin(angle));
     const across = Math.abs(-dx * Math.sin(angle) + dy * Math.cos(angle));
     const radius = bar.height / 2;
-    return Math.hypot(Math.max(0, along - (bar.width / 2 - radius)), across) <= radius;
+    return Math.hypot(Math.max(0, along - (bar.width / 2 - radius)), across) <= radius + tolerance;
   }) ?? null;
 }

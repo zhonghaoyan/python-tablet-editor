@@ -578,11 +578,7 @@ dialog input, dialog select {
   height: 8rem;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #e8f4f17a;
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-  -webkit-mask-image: radial-gradient(ellipse, #000 32%, transparent 73%);
-  mask-image: radial-gradient(ellipse, #000 32%, transparent 73%);
+  background: radial-gradient(ellipse, #e8f4f17a 32%, transparent 73%);
   transition: width 130ms ease, height 130ms ease;
 }
 

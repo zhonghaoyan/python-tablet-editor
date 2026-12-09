@@ -9,6 +9,7 @@ const icons = {
 };
 
 const primaryBand = { inner: 36, outer: PRIMARY_FAN_OUTER };
+const MENU_HIT_SLOP = 5;
 const PRIMARY_DELAY_MS = 200;
 const BACK_DELAY_MS = 180;
 
@@ -266,14 +267,23 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
     });
   }
 
+  function primaryAt(x, y) {
+    return sectorAt(primary, x, y, primaryBand.inner, primaryBand.outer) ??
+      sectorAt(primary, x, y, primaryBand.inner - MENU_HIT_SLOP, primaryBand.outer + MENU_HIT_SLOP);
+  }
+
+  function secondaryAt(x, y) {
+    return barAt(secondary, x, y) ?? barAt(secondary, x, y, MENU_HIT_SLOP);
+  }
+
   function updatePoint({ x, y }) {
     pointer = { x, y };
     const dx = x - center.x;
     const dy = y - center.y;
     const radius = Math.hypot(dx, dy);
     const previous = active;
-    const nearPrimary = sectorAt(primary, dx, dy, primaryBand.inner, primaryBand.outer);
-    const nearSecondary = barAt(secondary, dx, dy);
+    const nearPrimary = primaryAt(dx, dy);
+    const nearSecondary = secondaryAt(dx, dy);
     if (branch) {
       active = nearSecondary;
       if (nearSecondary?.back) schedule(nearSecondary, BACK_DELAY_MS, () => execute(nearSecondary));
@@ -299,8 +309,8 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
     if (!held) return;
     const x = event.detail.x - center.x;
     const y = event.detail.y - center.y;
-    const outer = barAt(secondary, x, y);
-    const inner = sectorAt(primary, x, y, primaryBand.inner, primaryBand.outer);
+    const outer = secondaryAt(x, y);
+    const inner = primaryAt(x, y);
     if (outer && !outer.back) execute(outer);
     else if (!branch && inner && inner === active && !inner.children && inner.label !== "Move") execute(inner);
     else close();
