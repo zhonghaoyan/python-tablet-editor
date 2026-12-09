@@ -50,8 +50,10 @@ const gestures = ViewPlugin.fromClass(class {
       view.dom.ownerDocument.addEventListener(type, this[type], true);
     }
     this.onCompletedClick = event => {
+      if (event.detail <= 0) return;
       const gesture = this.gesture;
-      if (event.detail > 0 && gesture?.pointerType === "touch") {
+      this.ownedTouchId = null;
+      if (gesture?.pointerType === "touch") {
         this.pointercancel({ pointerId: gesture.id });
       }
     };
@@ -73,21 +75,34 @@ const gestures = ViewPlugin.fromClass(class {
       }
       if (this.gesture?.pointerType !== "touch") return;
       this.gesture.touchId = event.changedTouches?.[0]?.identifier ?? event.touches[0]?.identifier;
-      if (view.dom.contains(event.target) && event.cancelable) event.preventDefault();
+      if (view.dom.contains(event.target)) {
+        this.ownedTouchId = this.gesture.touchId;
+        if (event.cancelable) event.preventDefault();
+      }
     };
     view.dom.ownerDocument.addEventListener("touchstart", this.onTouchStart, { capture: true, passive: false });
     this.onTouchMove = event => {
       const gesture = this.gesture;
       if (gesture?.touchId == null) return;
       const touch = Array.from(event.changedTouches).find(item => item.identifier === gesture.touchId);
-      if (!touch || (touch.clientX === gesture.lastPointerX && touch.clientY === gesture.lastPointerY)) return;
+      if (!touch) return;
+      if (this.ownedTouchId === touch.identifier && event.cancelable) event.preventDefault();
+      if (touch.clientX === gesture.lastPointerX && touch.clientY === gesture.lastPointerY) return;
       this.pointermove({ pointerId: gesture.id, clientX: touch.clientX, clientY: touch.clientY });
     };
-    view.dom.ownerDocument.addEventListener("touchmove", this.onTouchMove, { capture: true, passive: true });
+    view.dom.ownerDocument.addEventListener("touchmove", this.onTouchMove, { capture: true, passive: false });
     this.onTouchFinish = event => {
+      const changed = Array.from(event.changedTouches);
+      if (this.ownedTouchId != null && (event.touches.length === 0 ||
+          changed.some(touch => touch.identifier === this.ownedTouchId))) {
+        // pointerup may already have finished the app gesture. Still cancel
+        // the browser's default action for the matching touchend.
+        this.ownedTouchId = null;
+        if (event.cancelable) event.preventDefault();
+      }
       const gesture = this.gesture;
       if (gesture?.pointerType !== "touch") return;
-      const touch = Array.from(event.changedTouches).find(item => item.identifier === gesture.touchId);
+      const touch = changed.find(item => item.identifier === gesture.touchId);
       if (!touch && event.touches.length !== 0) return;
       // The native caret may retarget the release away from the editor.
       // The pointer handlers clear the gesture, so either event can finish it once.
@@ -97,9 +112,14 @@ const gestures = ViewPlugin.fromClass(class {
       else this.pointerup(end);
     };
     for (const type of TOUCH_FINISH_EVENTS) {
-      view.dom.ownerDocument.addEventListener(type, this.onTouchFinish, { capture: true, passive: true });
+      view.dom.ownerDocument.addEventListener(type, this.onTouchFinish, { capture: true, passive: false });
     }
+    this.onNativeSelectionStart = event => {
+      if (this.ownedTouchId != null && event.cancelable) event.preventDefault();
+    };
+    view.contentDOM.addEventListener("selectstart", this.onNativeSelectionStart, true);
     this.onWindowBlur = () => {
+      this.ownedTouchId = null;
       if (this.gesture) this.pointercancel({ pointerId: this.gesture.id });
     };
     view.dom.ownerDocument.defaultView?.addEventListener("blur", this.onWindowBlur);
@@ -192,6 +212,7 @@ const gestures = ViewPlugin.fromClass(class {
 
   pointerdown(event) {
     if (!event.isPrimary) return;
+    this.ownedTouchId = null;
     this.suppressClick = false;
     if (event.button !== 0) return;
     const surface = this.surface(event);
@@ -422,6 +443,7 @@ const gestures = ViewPlugin.fromClass(class {
     }
     this.view.dom.ownerDocument.removeEventListener("click", this.onCompletedClick, true);
     this.view.dom.removeEventListener("contextmenu", this.onContextMenu);
+    this.view.contentDOM.removeEventListener("selectstart", this.onNativeSelectionStart, true);
     this.view.dom.removeEventListener("structure-menu-move", this.onMenuMove);
     this.view.dom.ownerDocument.removeEventListener("touchstart", this.onTouchStart, true);
     this.view.dom.ownerDocument.removeEventListener("touchmove", this.onTouchMove, true);
