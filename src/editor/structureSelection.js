@@ -51,6 +51,24 @@ const menuLocked = StateField.define({
   },
 });
 
+export function isMenuInputLocked(view) {
+  return view.state.field(menuLocked, false) ?? false;
+}
+
+function keyboardField(view) {
+  return view.dom.querySelector(".cm-keyboard-input");
+}
+
+export function focusEditor(view) {
+  const input = keyboardField(view);
+  if (input) input.focus({ preventScroll: true });
+  else view.focus();
+}
+
+function editorHasFocus(view) {
+  return view.hasFocus || view.dom.classList.contains("cm-keyboard-focused");
+}
+
 export function lockMenuInput(view, locked) {
   if (view.state.field(menuLocked) === locked) return;
   // An explicit selection on unlock also syncs the native DOM selection.
@@ -267,7 +285,7 @@ const gestures = ViewPlugin.fromClass(class {
       if (edge) hitSelection = start ? event.clientX >= edge.left - 4 : event.clientX <= edge.right + 4;
     }
     const isTouch = event.pointerType === "touch";
-    const caret = surface === "code" && isTouch && this.view.hasFocus &&
+    const caret = surface === "code" && isTouch && editorHasFocus(this.view) &&
       range.empty && state.selection.ranges.length === 1
       ? this.view.coordsAtPos(range.head) : null;
     const dragCaret = Boolean(caret &&
@@ -359,7 +377,7 @@ const gestures = ViewPlugin.fromClass(class {
     if (gesture.action === "text") {
       const head = this.position(event, "code");
       if (head != null) {
-        this.view.focus();
+        focusEditor(this.view);
         const word = gesture.word;
         const anchor = word ? (head < word.from ? word.to : word.from) : gesture.from;
         const end = word && head >= word.from ? Math.max(head, word.to) : head;
@@ -401,7 +419,7 @@ const gestures = ViewPlugin.fromClass(class {
     if (!gesture.action && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 10) {
       if (gesture.surface === "gutter") {
         this.selectGutter(gesture.from);
-        if (gesture.pointerType === "mouse") this.view.focus();
+        if (gesture.pointerType === "mouse") focusEditor(this.view);
       } else {
         if (gesture.pointerType === "touch" && !gesture.word) {
           this.lastTextTap = { x: gesture.x, y: gesture.y, time: performance.now() };
@@ -410,7 +428,7 @@ const gestures = ViewPlugin.fromClass(class {
           ? touchSelectionSpec(gesture.word.from, gesture.word.to)
           : touchSelectionSpec(gesture.from);
         this.view.dispatch({ ...spec, userEvent: "select.pointer" });
-        this.view.focus();
+        focusEditor(this.view);
       }
     }
     if (gesture.action) this.lastGutterTap = null;

@@ -954,3 +954,28 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
     stroke-dashoffset: 0;
   }
 }
+
+/* The proxy receives iPad keyboard input while CodeMirror draws the caret. */
+#editor .cm-keyboard-proxy .cm-content {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#editor .cm-keyboard-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  opacity: 0.01;
+  clip-path: inset(50%);
+  pointer-events: none;
+  resize: none;
+  font-size: 16px;
+}
+
+#editor .cm-keyboard-focused .cm-cursorLayer .cm-cursor {
+  display: block;
+}

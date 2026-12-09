@@ -1,6 +1,7 @@
 import { editorIcon, mountEditorIcons } from "./icons.js";
 import { installCommandMenu } from "./editor/commandMenu.js";
 import { commentSelection } from "./editor/codeActions.js";
+import { keyboardProxy } from "./editor/keyboardInput.js";
 import { installInputAssist } from "./editor/inputAssist.js";
 import { undo, redo, undoDepth, redoDepth } from "@codemirror/commands";
 import { createPythonRunner } from "./editor/pythonRunner.js";
@@ -25,7 +26,8 @@ let rootExpanded = true;
 let pendingAction;
 let menuEntry = null;
 
-const editorExtensions = [structureSelection, EditorView.updateListener.of(update => {
+const useKeyboardProxy = new URLSearchParams(window.location.search).get("input") === "proxy";
+const editorExtensions = [structureSelection, useKeyboardProxy ? keyboardProxy : [], EditorView.updateListener.of(update => {
   refreshHistory(update.state);
   inputAssist.refresh(update.state, Boolean(project.active));
   details.refresh(update.state, Boolean(project.active));

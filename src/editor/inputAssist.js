@@ -1,4 +1,4 @@
-import { activeSelection } from "./structureSelection.js";
+import { activeSelection, focusEditor } from "./structureSelection.js";
 import { acceptCompletion, setSelectedCompletion } from "@codemirror/autocomplete";
 import { Transaction } from "@codemirror/state";
 import { readPythonSyntax, pythonStatementRange } from "./pythonSyntax.js";
@@ -50,7 +50,7 @@ export function installInputAssist({ view, symbols, context, hint }) {
   let lastEnabled;
 
   function apply(from, to, insert) {
-    view.focus();
+    focusEditor(view);
     view.dispatch({
       changes: { from, to, insert },
       selection: { anchor: from + insert.length },
