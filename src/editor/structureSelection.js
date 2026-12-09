@@ -30,9 +30,27 @@ const gestures = ViewPlugin.fromClass(class {
         if (this.gesture) this.pointercancel({ pointerId: this.gesture.id });
         return;
       }
-      if (this.gesture && event.cancelable) event.preventDefault();
+      if (this.gesture?.pointerType !== "touch") return;
+      this.gesture.touchId = event.changedTouches?.[0]?.identifier ?? event.touches[0]?.identifier;
+      if (event.cancelable) event.preventDefault();
     };
     view.dom.addEventListener("touchstart", this.onTouchStart, { passive: false });
+    this.onTouchFinish = event => {
+      const gesture = this.gesture;
+      if (gesture?.pointerType !== "touch") return;
+      const touch = gesture.touchId == null
+        ? (event.touches.length === 0 ? event.changedTouches[0] : null)
+        : Array.from(event.changedTouches).find(item => item.identifier === gesture.touchId);
+      if (!touch) return;
+      // The native caret may retarget the release away from the editor.
+      // The pointer handlers clear the gesture, so either event can finish it once.
+      const end = { pointerId: gesture.id, clientX: touch.clientX, clientY: touch.clientY };
+      if (event.type === "touchcancel") this.pointercancel(end);
+      else this.pointerup(end);
+    };
+    for (const type of ["touchend", "touchcancel"]) {
+      view.dom.ownerDocument.addEventListener(type, this.onTouchFinish, { capture: true, passive: true });
+    }
     this.onContextMenu = event => {
       if (this.gesture || this.suppressClick || this.surface(event) === "gutter") event.preventDefault();
     };
@@ -312,6 +330,9 @@ const gestures = ViewPlugin.fromClass(class {
     this.view.dom.removeEventListener("contextmenu", this.onContextMenu);
     this.view.dom.removeEventListener("structure-menu-move", this.onMenuMove);
     this.view.dom.removeEventListener("touchstart", this.onTouchStart);
+    for (const type of ["touchend", "touchcancel"]) {
+      this.view.dom.ownerDocument.removeEventListener(type, this.onTouchFinish, true);
+    }
   }
 });
 
