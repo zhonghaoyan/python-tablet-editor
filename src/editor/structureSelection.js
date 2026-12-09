@@ -6,6 +6,7 @@ const highlight = Decoration.mark({ class: "cm-code-selection" });
 const DOUBLE_TAP_MS = 350;
 const HOLD_MS = 420;
 const HOLD_FEEDBACK_DELAY_MS = 150;
+const CARET_TOUCH_SLOP = 12;
 
 const gestures = ViewPlugin.fromClass(class {
   constructor(view) {
@@ -157,6 +158,13 @@ const gestures = ViewPlugin.fromClass(class {
       if (edge) hitSelection = start ? event.clientX >= edge.left - 4 : event.clientX <= edge.right + 4;
     }
     const isTouch = event.pointerType === "touch";
+    const caret = surface === "code" && isTouch && this.view.hasFocus &&
+      range.empty && state.selection.ranges.length === 1
+      ? this.view.coordsAtPos(range.head) : null;
+    const dragCaret = Boolean(caret &&
+      event.clientX >= caret.left - CARET_TOUCH_SLOP &&
+      event.clientX <= caret.right + CARET_TOUCH_SLOP &&
+      event.clientY >= caret.top && event.clientY <= caret.bottom);
     const intercept = surface === "gutter" || isTouch || hitSelection;
     const previousTap = this.lastTextTap;
     this.lastTextTap = null;
@@ -168,11 +176,15 @@ const gestures = ViewPlugin.fromClass(class {
     const pending = this.gesture = {
       id: event.pointerId, surface, from, x: event.clientX, y: event.clientY,
       pointerType: event.pointerType, lastY: event.clientY, hitSelection, intercept, word,
+      caretOffset: dragCaret ? {
+        x: (caret.left + caret.right) / 2 - event.clientX,
+        y: (caret.top + caret.bottom) / 2 - event.clientY,
+      } : null,
     };
     if (intercept) this.view.dom.setPointerCapture?.(event.pointerId);
     if (surface === "gutter") return;
     this.lastGutterTap = null;
-    if (word) return;
+    if (word || dragCaret) return;
 
     pending.feedbackTimer = setTimeout(() => {
       if (this.gesture === pending) this.showHold(pending.x, pending.y);
@@ -192,6 +204,7 @@ const gestures = ViewPlugin.fromClass(class {
     if (!gesture || event.pointerId !== gesture.id) return;
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
+    if (!gesture.action && gesture.caretOffset && (dx || dy)) gesture.action = "caret";
     if (!gesture.action && (Math.hypot(dx, dy) >= 10 ||
         (gesture.surface === "code" && this.isGutterPoint(event)))) {
       this.stopHold();
@@ -207,6 +220,15 @@ const gestures = ViewPlugin.fromClass(class {
     if (gesture.action === "scroll") {
       this.view.scrollDOM.scrollTop += gesture.lastY - event.clientY;
       gesture.lastY = event.clientY;
+    }
+    if (gesture.action === "caret") {
+      const position = this.view.posAtCoords({
+        x: event.clientX + gesture.caretOffset.x,
+        y: event.clientY + gesture.caretOffset.y,
+      }, false);
+      if (position != null && position !== this.view.state.selection.main.head) {
+        this.view.dispatch({ selection: { anchor: position }, scrollIntoView: true, userEvent: "select.pointer" });
+      }
     }
     if (gesture.action === "text") {
       const head = this.position(event, "code");
@@ -246,7 +268,7 @@ const gestures = ViewPlugin.fromClass(class {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.id) return;
     this.stopHold();
-    if (gesture.action === "move") this.pointermove(event);
+    if (gesture.action === "move" || gesture.action === "caret") this.pointermove(event);
     this.gesture = null;
     this.suppressClick = gesture.intercept || Boolean(gesture.action);
     if (!this.suppressClick) return;
