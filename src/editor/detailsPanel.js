@@ -1,3 +1,4 @@
+import { activeSelection } from "./structureSelection.js";
 import { Transaction } from "@codemirror/state";
 import { detailTokens, validIdentifier, parameterSwap } from "./detailTokens.js";
 
@@ -33,7 +34,7 @@ export function createDetailsPanel({ view, button, panel, close, summary, list, 
     token = null;
     form.hidden = true;
     list.replaceChildren();
-    const range = state.selection.main;
+    const range = activeSelection(state);
     if (range.empty) {
       summary.textContent = "Select code to inspect.";
       return;
@@ -75,10 +76,10 @@ export function createDetailsPanel({ view, button, panel, close, summary, list, 
 
   function refresh(state, enabled) {
     if (!enabled) panel.hidden = true;
-    button.disabled = !enabled || (state.selection.main.empty && panel.hidden);
+    button.disabled = !enabled || (activeSelection(state).empty && panel.hidden);
     button.setAttribute("aria-expanded", String(!panel.hidden));
     if (!panel.hidden && (!previousState ||
-        previousState.doc !== state.doc || !previousState.selection.eq(state.selection))) {
+        previousState.doc !== state.doc || !activeSelection(previousState).eq(activeSelection(state)))) {
       render(state);
     }
   }

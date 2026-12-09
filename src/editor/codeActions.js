@@ -1,6 +1,6 @@
 import { Transaction } from "@codemirror/state";
 import { toggleLineComment } from "@codemirror/commands";
-import { selectedStatement, setStatementRange } from "./structureSelection.js";
+import { activeSelection, selectedStatement, setStatementRange, touchSelectionSpec } from "./structureSelection.js";
 
 export const templates = {
   if: "if True:",
@@ -27,7 +27,7 @@ export function lineRange(state, range) {
 }
 
 function selectionText(view) {
-  const range = view.state.selection.main;
+  const range = activeSelection(view.state);
   return { range, text: view.state.sliceDoc(range.from, range.to) };
 }
 
@@ -55,7 +55,7 @@ export function indentStatements(view, direction, range = selectedStatement(view
 }
 
 export function commentSelection(view) {
-  const range = view.state.selection.main;
+  const range = activeSelection(view.state);
   if (range.empty) return toggleLineComment(view);
   const bounds = lineRange(view.state, range);
   const lines = [];
@@ -76,7 +76,7 @@ export function templateEdit(view, kind, wrap = false, position = null) {
   if (!Object.hasOwn(templates, kind)) return false;
   const state = view.state;
   const selected = selectedStatement(state);
-  const target = position == null ? selected ?? state.selection.main : { from: position, to: position };
+  const target = position == null ? selected ?? activeSelection(state) : { from: position, to: position };
   if (wrap && target.empty) return false;
   const bounds = lineRange(state, target);
   const first = state.doc.lineAt(bounds.from);
@@ -113,7 +113,7 @@ export function templateEdit(view, kind, wrap = false, position = null) {
 
 export function moveStatement(view, position) {
   const { state } = view;
-  const { from, to } = state.selection.main;
+  const { from, to } = activeSelection(state);
   if (from === to || position === from || position === to) return false;
   const length = to - from;
   const inside = position > from && position < to;
@@ -126,7 +126,7 @@ export function moveStatement(view, position) {
   const text = state.sliceDoc(from, to);
   view.dispatch({
     changes: [{ from, to, insert: "" }, { from: insertion, insert: text }].sort((a, b) => a.from - b.from),
-    selection: { anchor: start, head: start + length },
+    ...touchSelectionSpec(start, start + length),
     annotations: Transaction.userEvent.of("input.structure"),
   });
   return true;
@@ -145,7 +145,7 @@ export function createCodeActions(view, notify) {
       }
       if (!value) return notify("Clipboard is empty or unavailable.");
       if (view.state !== state) return notify("Selection changed before paste.");
-      if (position == null) edit(view, { from: range.from, to: range.to, insert: value });
+      if (position == null) edit(view, { from: range.from, to: range.to, insert: value }, range.from + value.length);
       else edit(view, { from: position, to: position, insert: value }, position + value.length);
       return;
     }

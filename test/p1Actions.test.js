@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { python } from "@codemirror/lang-python";
 import { EditorState } from "@codemirror/state";
-import { structureSelection, selectedStatement, setStatementRange } from "../src/editor/structureSelection.js";
+import { activeSelection, structureSelection, selectedStatement, setStatementRange } from "../src/editor/structureSelection.js";
 import { pythonStatementRange, pythonStatementSpan } from "../src/editor/pythonSyntax.js";
 import { commentSelection, indentStatements, moveStatement, templateEdit } from "../src/editor/codeActions.js";
 import { detailTokens, parameterSwap } from "../src/editor/detailTokens.js";
@@ -53,8 +53,10 @@ test("move inside a partial selection uses the drop offset in the resulting text
   view.dispatch({ selection: { anchor: 6, head: 3 } });
   assert.equal(moveStatement(view, 5), true);
   assert.equal(view.state.doc.toString(), "abcghDEFi");
-  assert.equal(view.state.selection.main.from, 5);
-  assert.equal(view.state.selection.main.to, 8);
+  assert.equal(view.state.selection.main.empty, true);
+  assert.equal(view.state.selection.main.head, 8);
+  assert.equal(activeSelection(view.state).from, 5);
+  assert.equal(activeSelection(view.state).to, 8);
 });
 
 test("wrap a partial selection preserves the surrounding text", () => {

@@ -1,3 +1,4 @@
+import { activeSelection } from "./structureSelection.js";
 import { acceptCompletion, setSelectedCompletion } from "@codemirror/autocomplete";
 import { Transaction } from "@codemirror/state";
 import { readPythonSyntax, pythonStatementRange } from "./pythonSyntax.js";
@@ -65,7 +66,7 @@ export function installInputAssist({ view, symbols, context, hint }) {
     button.textContent = key;
     button.addEventListener("pointerdown", event => event.preventDefault());
     button.addEventListener("click", () => {
-      const { from, to } = view.state.selection.main;
+      const { from, to } = activeSelection(view.state);
       apply(from, to, key);
     });
     symbols.append(button);
@@ -82,7 +83,7 @@ export function installInputAssist({ view, symbols, context, hint }) {
     hint.textContent = signature;
     hint.hidden = !signature;
     if (!enabled) return;
-    const { from, to, head } = state.selection.main;
+    const { from, to, head } = activeSelection(state);
     const statement = pythonStatementRange(state, head);
     const item = statement && detailTokens(state, statement).find(candidate =>
       candidate.operators && (from === to

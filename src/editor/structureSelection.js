@@ -1,8 +1,45 @@
-import { EditorState, StateEffect, StateField } from "@codemirror/state";
-import { Decoration, EditorView, ViewPlugin } from "@codemirror/view";
+import { EditorSelection, EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, keymap } from "@codemirror/view";
 import { pythonStatementRange, pythonStatementSpan } from "./pythonSyntax.js";
 
 const highlight = Decoration.mark({ class: "cm-code-selection" });
+const changeTouchSelection = StateEffect.define();
+const touchSelection = StateField.define({
+  create: () => null,
+  update(range, transaction) {
+    for (const effect of transaction.effects) {
+      if (effect.is(changeTouchSelection)) return effect.value;
+    }
+    if (!range || (transaction.selection && (transaction.docChanged ||
+        !transaction.newSelection.eq(transaction.startState.selection)))) return null;
+    const mapped = range.map(transaction.changes);
+    return mapped.empty ? null : mapped;
+  },
+});
+
+export function activeSelection(state) {
+  return state.field(touchSelection, false) ?? state.selection.main;
+}
+
+export function touchSelectionSpec(anchor, head = anchor) {
+  return {
+    selection: { anchor: head },
+    effects: changeTouchSelection.of(anchor === head ? null : EditorSelection.range(anchor, head)),
+  };
+}
+
+function replaceTouchSelection(view, text) {
+  const range = view.state.field(touchSelection);
+  if (!range || view.state.field(menuLocked)) return false;
+  view.dispatch({
+    changes: { from: range.from, to: range.to, insert: text },
+    ...touchSelectionSpec(range.from + text.length),
+    scrollIntoView: true,
+    userEvent: "input",
+  });
+  return true;
+}
+
 const changeMenuLock = StateEffect.define();
 const menuLocked = StateField.define({
   create: () => false,
@@ -222,7 +259,7 @@ const gestures = ViewPlugin.fromClass(class {
     const from = this.position(event, surface, true);
     if (from == null) return;
     const state = this.view.state;
-    const range = state.selection.main;
+    const range = activeSelection(state);
     let hitSelection = range.from < range.to && from >= range.from && from <= range.to;
     if (hitSelection && (from === range.from || from === range.to)) {
       const start = from === range.from;
@@ -326,7 +363,7 @@ const gestures = ViewPlugin.fromClass(class {
         const word = gesture.word;
         const anchor = word ? (head < word.from ? word.to : word.from) : gesture.from;
         const end = word && head >= word.from ? Math.max(head, word.to) : head;
-        this.view.dispatch({ selection: { anchor, head: end }, userEvent: "select.pointer" });
+        this.view.dispatch({ ...touchSelectionSpec(anchor, end), userEvent: "select.pointer" });
       }
     }
     if (gesture.action === "menu") {
@@ -369,10 +406,10 @@ const gestures = ViewPlugin.fromClass(class {
         if (gesture.pointerType === "touch" && !gesture.word) {
           this.lastTextTap = { x: gesture.x, y: gesture.y, time: performance.now() };
         }
-        const selection = gesture.word
-          ? { anchor: gesture.word.from, head: gesture.word.to }
-          : { anchor: gesture.from };
-        this.view.dispatch({ selection, userEvent: "select.pointer" });
+        const spec = gesture.word
+          ? touchSelectionSpec(gesture.word.from, gesture.word.to)
+          : touchSelectionSpec(gesture.from);
+        this.view.dispatch({ ...spec, userEvent: "select.pointer" });
         this.view.focus();
       }
     }
@@ -420,7 +457,7 @@ const gestures = ViewPlugin.fromClass(class {
   }
 
   update(update) {
-    if (!update.docChanged && update.startState.selection.eq(update.state.selection)) return;
+    if (!update.docChanged && activeSelection(update.startState).eq(activeSelection(update.state))) return;
     if (update.docChanged) this.lastGutterTap = null;
     if (this.gesture && !this.gesture.action) {
       const current = update.state.selection.main;
@@ -457,19 +494,45 @@ const gestures = ViewPlugin.fromClass(class {
 export const structureSelection = [
   gestures,
   menuLocked,
+  touchSelection,
+  Prec.high(EditorView.inputHandler.of((view, from, to, text) => replaceTouchSelection(view, text))),
+  Prec.high(keymap.of([
+    { key: "Backspace", run: view => replaceTouchSelection(view, "") },
+    { key: "Delete", run: view => replaceTouchSelection(view, "") },
+  ])),
+  Prec.high(EditorView.domEventHandlers({
+    copy(event, view) {
+      const range = view.state.field(touchSelection);
+      if (!range || !event.clipboardData) return false;
+      event.clipboardData.setData("text/plain", view.state.sliceDoc(range.from, range.to));
+      return true;
+    },
+    cut(event, view) {
+      const range = view.state.field(touchSelection);
+      if (!range || !event.clipboardData) return false;
+      event.clipboardData.setData("text/plain", view.state.sliceDoc(range.from, range.to));
+      return replaceTouchSelection(view, "");
+    },
+    paste(event, view) {
+      const text = event.clipboardData?.getData("text/plain");
+      return text ? replaceTouchSelection(view, text.replace(/\r\n?/g, "\n")) : false;
+    },
+  })),
   EditorState.transactionFilter.of(transaction =>
     transaction.startState.field(menuLocked) && (transaction.selection || transaction.docChanged)
       ? [] : transaction),
-  EditorView.decorations.compute(["selection"], state => Decoration.set(
-    state.selection.ranges.filter(range => !range.empty)
-      .map(range => highlight.range(range.from, range.to)),
-  )),
+  EditorView.decorations.compute(["selection", touchSelection], state => {
+    const owned = state.field(touchSelection);
+    const ranges = owned ? [owned] : state.selection.ranges;
+    return Decoration.set(ranges.filter(range => !range.empty)
+      .map(range => highlight.range(range.from, range.to)));
+  }),
 ];
 
 const statementSelections = new WeakMap();
 
 export function selectedStatement(state) {
-  const range = state.selection.main;
+  const range = activeSelection(state);
   if (range.empty) return null;
   if (statementSelections.has(state)) return statementSelections.get(state);
   const text = state.sliceDoc(range.from, range.to);
@@ -482,7 +545,5 @@ export function selectedStatement(state) {
 }
 
 export function setStatementRange(view, range, caret = view.state.selection.main.head) {
-  view.dispatch({
-    selection: range ? { anchor: range.from, head: range.to } : { anchor: caret },
-  });
+  view.dispatch(range ? touchSelectionSpec(range.from, range.to) : touchSelectionSpec(caret));
 }

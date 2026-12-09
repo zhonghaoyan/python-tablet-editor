@@ -1,6 +1,6 @@
 import { editorIcon } from "../icons.js";
 import { createCodeActions, indentStatements, moveStatement, templateEdit, templates } from "./codeActions.js";
-import { lockMenuInput } from "./structureSelection.js";
+import { activeSelection, lockMenuInput } from "./structureSelection.js";
 import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER } from "./fanGeometry.js";
 
 const icons = {
@@ -152,7 +152,7 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
 
   function commandItems(target) {
     const items = [{ label: "Add", children: templateEntries(false, target) }];
-    const hasSelection = target == null && !view.state.selection.main.empty;
+    const hasSelection = target == null && !activeSelection(view.state).empty;
     if (hasSelection) {
       items.push(
         { label: "Move", run: startMove },
