@@ -176,7 +176,7 @@ const gestures = ViewPlugin.fromClass(class {
     const pending = this.gesture = {
       id: event.pointerId, surface, from, x: event.clientX, y: event.clientY,
       pointerType: event.pointerType, lastY: event.clientY, hitSelection, intercept, word,
-      caretOffset: dragCaret ? {
+      caretOffset: dragCaret && !word ? {
         x: (caret.left + caret.right) / 2 - event.clientX,
         y: (caret.top + caret.bottom) / 2 - event.clientY,
       } : null,
