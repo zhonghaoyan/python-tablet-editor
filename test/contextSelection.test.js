@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { EditorState } from "@codemirror/state";
 import { python } from "@codemirror/lang-python";
-import { contextualEdit, ifBlockActions, selectElementAt, selectParentOf } from "../src/editor/contextSelection.js";
+import { contextualEdit, selectElementAt, selectParentOf } from "../src/editor/contextSelection.js";
 import { pythonStatementRange } from "../src/editor/pythonSyntax.js";
 
 const stateFor = doc => EditorState.create({ doc, extensions: [python()] });
@@ -47,29 +47,5 @@ test("expression expansion crosses line breaks and stops at the condition", () =
   const condition = selectParentOf(state, boolean);
   assert.equal(text(state, condition), "(a > b\n    and ready)");
   assert.equal(selectParentOf(state, condition), null);
-  assert.equal(ifBlockActions(state, condition), null);
-});
-
-test("if actions select the condition and insert a missing branch with matching indentation", () => {
-  const source = "for n in nums:\n    if n > 0:\n      work(n) # keep\n    finish()";
-  const state = stateFor(source);
-  const selection = pythonStatementRange(state, state.doc.line(2).from);
-  const actions = ifBlockActions(state, selection);
-  assert.equal(text(state, actions.condition), "n > 0");
-  assert.deepEqual(actions.branches.map(branch => branch.label), ["elif", "else"]);
-  const branch = actions.branches[1];
-  const result = state.update({changes: { from: branch.position, insert: branch.insert }}).state;
-  assert.equal(result.doc.toString(), source.replace("    finish()", "    else:\n      pass\n    finish()"));
-  assert.equal(result.sliceDoc(branch.from, branch.from + 4), "pass");
-});
-
-test("elif goes before the existing else and its placeholder is selected", () => {
-  const source = "if ready: work()\nelse: stop()";
-  const state = stateFor(source);
-  const actions = ifBlockActions(state, { from: 0, to: state.doc.length });
-  assert.deepEqual(actions.branches.map(branch => branch.label), ["elif"]);
-  const [branch] = actions.branches;
-  const result = state.update({changes: { from: branch.position, insert: branch.insert }}).state;
-  assert.equal(result.doc.toString(), "if ready: work()\nelif True:\n  pass\nelse: stop()");
-  assert.equal(text(result, branch), "True");
+  assert.equal(contextualEdit(state, { from: 0, to: state.doc.length }), null);
 });

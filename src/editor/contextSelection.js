@@ -1,4 +1,3 @@
-import { indentUnit } from "@codemirror/language";
 import { readPythonSyntax } from "./pythonSyntax.js";
 
 const comparisonOperators = ["<", "<=", ">", ">=", "==", "!="];
@@ -79,41 +78,4 @@ export function contextualEdit(state, selection) {
     return { from, to, replacement };
   }
   return null;
-}
-
-export function ifBlockActions(state, selection) {
-  const { from, to } = trimmedRange(state, selection);
-  if (from >= to) return null;
-  let block = readPythonSyntax(state, to)?.resolveInner(from, 1);
-  while (block && block.name !== "IfStatement") block = block.parent;
-  if (!block || block.from !== from || rangeOf(state, block).to !== to) return null;
-
-  const condition = block.firstChild?.nextSibling;
-  if (!condition || condition.type.isError || condition.nextSibling?.name !== "Body") return null;
-  return {
-    condition: rangeOf(state, condition),
-    branches: (block.getChild("else") ? ["elif"] : ["elif", "else"])
-      .map(label => ({ label, ...ifBranchEdit(state, block, to, label) })),
-  };
-}
-
-function ifBranchEdit(state, statement, to, branch) {
-  const header = state.doc.lineAt(statement.from);
-  const indentation = header.text.match(/^[ 	]*/)[0];
-  const elseKeyword = statement.getChild("else");
-  const suite = statement.getChild("Body");
-  let firstItem = suite.firstChild?.nextSibling;
-  while (firstItem?.name === "Comment") firstItem = firstItem.nextSibling;
-  const bodyLine = firstItem && state.doc.lineAt(firstItem.from);
-  const bodyIndentation = bodyLine && bodyLine.number > header.number
-    ? bodyLine.text.match(/^[ 	]*/)[0]
-    : indentation + state.facet(indentUnit);
-
-  const beforeElse = branch === "elif" && elseKeyword;
-  const position = beforeElse ? state.doc.lineAt(elseKeyword.from).from : state.doc.lineAt(to).to;
-  const start = (beforeElse ? "" : "\n") + indentation;
-  const template = branch === "elif" ? "elif True:" : "else:";
-  const insert = start + template + "\n" + bodyIndentation + "pass" + (beforeElse ? "\n" : "");
-  const placeholder = position + (branch === "elif" ? start.length + "elif ".length : insert.length - "pass".length);
-  return { position, insert, from: placeholder, to: placeholder + (branch === "elif" ? "True".length : 0) };
 }
