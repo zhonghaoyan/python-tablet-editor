@@ -41,19 +41,20 @@ Run executes the current file in a Pyodide web worker. It needs an internet conn
 
 ## Text and structural selection
 
-Click, double-click, or drag in the code as in a regular text editor. Tap a line number to select its complete Python statement. For a compound header, the selection also includes its body. Double-tap a line number within 350 ms to select the nearest enclosing compound statement. Drag vertically along the line numbers to select multiple statements.
+Tap a line number to select all the text on that line. Double-tap it to select the nearest enclosing Python structure. Drag vertically from the gutter to follow one line at a time. Double-tap and drag on the second press to extend the selection across multiple lines.
 
-Use the toolbar icons to copy or cut a selection. Paste replaces the selection or inserts at the caret. Hold in the code area for about 550 ms to open the radial menu, then slide to a command and release. With no selection, use Add at the touched position. With a selection, hold inside it to see the rest of the commands. Move and Wrap accept partial selections. A Move dropped inside its original selection uses the touched character offset in the resulting document, up to the end of the remaining text. Details shows editable Python tokens contained in the selection.
+Use the toolbar icons to copy or cut a selection. Paste replaces the selection or inserts at the caret. Hold in the code area for about 550 ms to open the radial menu, then slide to a command and release. With no selection, use Add at the touched position or Select element at the active caret (or the touched position when the editor has no focus). Select parent expands the current selection by one syntax level. The menu offers comparison replacement for a selected comparison operator and Negate for a complete condition. With a selection, hold inside it to see the rest of the commands. Move and Wrap accept partial selections. A Move dropped inside its original selection uses the touched character offset in the resulting document, up to the end of the remaining text. Details shows editable Python tokens contained in the selection.
 
 A fresh browser workspace contains `structure_selection_test.py`. The same file is available in `examples/`. If you already have files saved in this browser, create a file with that name and paste the fixture into it. Suggested checks:
 
 | Action | Expected range |
 | --- | --- |
 | Tap line number 4 | `totals = []` |
-| Tap line number 5 | The loop on lines 5–10 |
+| Tap line number 5 | Only the loop header on line 5 |
+| Double-tap line number 5 | The loop on lines 5–10 |
 | Tap line number 7 | `total = sum(group)` |
 | Double-tap line number 7 | The entire `if/else` on lines 6–9 |
-| Double-tap line number 6 | The enclosing loop on lines 5–10 |
+| Double-tap line number 6 | The conditional on lines 6–9 |
 | Tap the blank line 12 | Selection clears |
 
 Run the automated statement-boundary tests with `npm test`.

@@ -58,7 +58,9 @@ export function pythonStatementRange(state, position, enclosing = false) {
     const prefix = state.sliceDoc(first, before).trimEnd().replace(/;\s*$/, "").trimEnd();
     if (prefix) statements = statementAncestors(tree.resolveInner(first + prefix.length, -1));
   }
-  const target = enclosing ? statements.slice(1).find(isCompound) ?? statements[0] : statements[0];
+  const target = enclosing === "nearest"
+    ? statements.find(isCompound) ?? statements[0]
+    : enclosing ? statements.slice(1).find(isCompound) ?? statements[0] : statements[0];
   if (!target || target.from === target.to) return null;
 
   if (!hasReliableBoundaries(target)) return null;

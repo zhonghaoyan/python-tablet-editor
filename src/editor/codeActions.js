@@ -39,8 +39,8 @@ function edit(view, changes, cursor) {
   });
 }
 
-export function indentStatements(view, direction, range = selectedStatement(view.state)) {
-  if (!range) return false;
+export function indentStatements(view, direction, range = activeSelection(view.state)) {
+  if (!range || range.from === range.to) return false;
   const { from, to } = lineRange(view.state, range);
   const changes = [];
   for (let n = view.state.doc.lineAt(from).number; n <= view.state.doc.lineAt(to).number; n++) {

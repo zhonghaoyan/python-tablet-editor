@@ -67,7 +67,7 @@ export function focusEditor(view) {
   else view.focus();
 }
 
-function editorHasFocus(view) {
+export function editorHasFocus(view) {
   return view.hasFocus || view.dom.classList.contains("cm-keyboard-focused");
 }
 
@@ -324,9 +324,12 @@ const gestures = ViewPlugin.fromClass(class {
       Math.hypot(event.clientX - previousTap.x, event.clientY - previousTap.y) <= 24
       ? state.wordAt(from) : null;
 
+    const previousGutterTap = this.lastGutterTap;
+    const gutterDouble = surface === "gutter" && previousGutterTap?.position === from &&
+      performance.now() - previousGutterTap.time <= DOUBLE_TAP_MS;
     const pending = this.gesture = {
       id: event.pointerId, surface, from, x: event.clientX, y: event.clientY,
-      pointerType: event.pointerType, lastY: event.clientY, hitSelection, intercept, word,
+      pointerType: event.pointerType, lastY: event.clientY, hitSelection, intercept, word, gutterDouble,
       caretOffset: dragCaret && !word ? {
         x: (caret.left + caret.right) / 2 - event.clientX,
         y: (caret.top + caret.bottom) / 2 - event.clientY,
@@ -435,8 +438,7 @@ const gestures = ViewPlugin.fromClass(class {
     if (gesture.action === "range") {
       const to = this.position(event, gesture.surface);
       if (to == null) return;
-      const range = pythonStatementSpan(this.view.state, gesture.from, to);
-      if (range) setStatementRange(this.view, range);
+      this.selectLines(gesture.gutterDouble ? gesture.from : to, to);
     }
   }
 
@@ -444,14 +446,14 @@ const gestures = ViewPlugin.fromClass(class {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.id) return;
     this.stopHold();
-    if (["move", "caret", "handle"].includes(gesture.action)) this.pointermove(event);
+    if (["move", "caret", "handle", "range"].includes(gesture.action)) this.pointermove(event);
     this.feedback.hideMagnifier();
     this.gesture = null;
     this.suppressClick = gesture.intercept || Boolean(gesture.action);
     if (!this.suppressClick) return;
     if (!gesture.action && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 10) {
       if (gesture.surface === "gutter") {
-        this.selectGutter(gesture.from);
+        this.selectGutter(gesture.from, gesture.gutterDouble);
         if (gesture.pointerType === "mouse") focusEditor(this.view);
       } else {
         if (gesture.pointerType === "touch" && !gesture.word) {
@@ -472,7 +474,7 @@ const gestures = ViewPlugin.fromClass(class {
     if (gesture.action === "indent") {
       const distance = event.clientX - gesture.x;
       if (Math.abs(distance) >= 24) {
-        if (!selectedStatement(this.view.state)) this.selectGutter(gesture.from);
+        if (activeSelection(this.view.state).empty) this.selectGutter(gesture.from);
         this.emit("structure-indent", { direction: Math.sign(distance) });
       }
     }
@@ -498,14 +500,27 @@ const gestures = ViewPlugin.fromClass(class {
     this.selectGutter(this.position(event, "gutter"));
   }
 
-  selectGutter(position) {
-    const { state } = this.view;
-    const line = state.doc.lineAt(position);
-    const previous = this.lastGutterTap;
-    const now = performance.now();
-    const enclosing = previous?.line === line.number && now - previous.time <= DOUBLE_TAP_MS;
-    this.lastGutterTap = enclosing ? null : { line: line.number, time: now };
-    setStatementRange(this.view, pythonStatementRange(state, position, enclosing), position);
+  selectLines(start, end) {
+    const { doc } = this.view.state;
+    const first = doc.lineAt(Math.min(start, end));
+    const last = doc.lineAt(Math.max(start, end));
+    const anchor = start <= end ? first.from : last.to;
+    const head = start <= end ? last.to : first.from;
+    this.view.dispatch({ ...touchSelectionSpec(anchor, head), userEvent: "select.pointer" });
+  }
+
+  selectGutter(position, double = false) {
+    if (double) {
+      this.lastGutterTap = null;
+      const range = pythonStatementRange(this.view.state, position, "nearest");
+      if (range) {
+        setStatementRange(this.view, range);
+        return;
+      }
+    } else {
+      this.lastGutterTap = { position, time: performance.now() };
+    }
+    this.selectLines(position, position);
   }
 
   update(update) {

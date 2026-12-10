@@ -1,6 +1,7 @@
 import { editorIcon } from "../icons.js";
 import { indentStatements, moveStatement, templateEdit, templates } from "./codeActions.js";
-import { activeSelection, lockMenuInput } from "./structureSelection.js";
+import { activeSelection, editorHasFocus, lockMenuInput, setStatementRange, touchSelectionSpec } from "./structureSelection.js";
+import { contextualEdit, selectElementAt, selectParentOf } from "./contextSelection.js";
 import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER } from "./fanGeometry.js";
 
 const icons = {
@@ -67,7 +68,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       } else {
         const label = document.createElement("span");
         label.className = "fan-label";
-        label.textContent = sector.label === "if/else" ? "if/\nelse" : sector.label;
+        label.textContent = sector.shortLabel ?? (sector.label === "if/else" ? "if/\nelse" : sector.label);
         button.append(label);
       }
       [sector.x, sector.y] = polar(radius, (sector.start + sector.end) / 2);
@@ -149,9 +150,20 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
   }
 
   function commandItems(target) {
-    const hasSelection = !activeSelection(view.state).empty;
-    if (!hasSelection) return [{ label: "Add", children: templateEntries(false, target) }];
-    return [
+    const state = view.state;
+    const selection = activeSelection(state);
+    const range = selection.empty
+      ? selectElementAt(state, editorHasFocus(view) ? selection.head : target ?? selection.head)
+      : selectParentOf(state, selection);
+    const select = range ? [{
+      label: selection.empty ? "Select element" : "Select parent",
+      shortLabel: selection.empty ? "Select\nelement" : "Select\nparent",
+      run: () => setStatementRange(view, range),
+    }] : [];
+    if (selection.empty) return [...select, { label: "Add", children: templateEntries(false, target) }];
+
+    const items = [
+      ...select,
       { label: "Move", run: startMove },
       { label: "Wrap", children: templateEntries(true) },
       { label: "Edit", children: [
@@ -162,6 +174,22 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
         if (details.getAttribute("aria-expanded") !== "true") details.click();
       } },
     ];
+    const edit = contextualEdit(state, selection);
+    if (edit) {
+      const replace = insert => view.dispatch({
+        changes: { from: edit.from, to: edit.to, insert },
+        ...touchSelectionSpec(edit.from, edit.from + insert.length),
+        userEvent: "input.structure",
+      });
+      if (edit.comparisons) {
+        items.push({ label: "Comparison", shortLabel: "Compare",
+          children: edit.comparisons.map(label => ({ label, run: () => replace(label) })) });
+      } else {
+        items.push({ label: "Negate condition", shortLabel: "Negate",
+          run: () => replace(edit.replacement) });
+      }
+    }
+    return items;
   }
 
   function getViewportBounds() {
