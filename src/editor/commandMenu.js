@@ -1,11 +1,12 @@
 import { editorIcon } from "../icons.js";
 import { indentStatements, moveStatement, templateEdit, templates } from "./codeActions.js";
 import { activeSelection, editorHasFocus, lockMenuInput, setStatementRange, touchSelectionSpec } from "./structureSelection.js";
-import { contextualEdit, selectElementAt, selectParentOf } from "./contextSelection.js";
+import { contextualEdit, ifBlockActions, selectElementAt, selectParentOf } from "./contextSelection.js";
 import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER } from "./fanGeometry.js";
 
 const icons = {
   Move: "Move", Edit: "Pencil", Details: "ListTree", Delete: "Trash2", Duplicate: "CopyPlus",
+  "Select parent": "Scaling", "Select condition": "Brackets", "Add branch": "GitBranchPlus",
 };
 
 const primaryBand = { inner: 36, outer: PRIMARY_FAN_OUTER };
@@ -157,7 +158,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       : selectParentOf(state, selection);
     const select = range ? [{
       label: selection.empty ? "Select element" : "Select parent",
-      shortLabel: selection.empty ? "Select\nelement" : "Select\nparent",
+      shortLabel: selection.empty ? "Select\nelement" : undefined,
       run: () => setStatementRange(view, range),
     }] : [];
     if (selection.empty) return [...select, { label: "Add", children: templateEntries(false, target) }];
@@ -174,6 +175,21 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
         if (details.getAttribute("aria-expanded") !== "true") details.click();
       } },
     ];
+    const block = ifBlockActions(state, selection);
+    if (block) {
+      items.unshift(
+        { label: "Select condition", run: () => setStatementRange(view, block.condition) },
+        { label: "Add branch", children: block.branches.map(branch => ({
+          label: branch.label,
+          run: () => view.dispatch({
+            changes: { from: branch.position, insert: branch.insert },
+            ...touchSelectionSpec(branch.from, branch.to),
+            scrollIntoView: true,
+            userEvent: "input.structure",
+          }),
+        })) },
+      );
+    }
     const edit = contextualEdit(state, selection);
     if (edit) {
       const replace = insert => view.dispatch({
