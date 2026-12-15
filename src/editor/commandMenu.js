@@ -3,7 +3,7 @@ import { indentStatements, moveStatement, templateEdit, templates } from "./code
 import { activeSelection, editorHasFocus, lockMenuInput, setStatementRange, touchSelectionSpec } from "./structureSelection.js";
 import { contextualEdit, selectElementAt, selectParentOf } from "./contextSelection.js";
 import { canWrapStatements } from "./pythonSyntax.js";
-import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER } from "./fanGeometry.js";
+import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER, SUBMENU_CENTER_RADIUS } from "./fanGeometry.js";
 
 const icons = {
   Move: "Move", Details: "ListTree", Delete: "Trash2",
@@ -13,7 +13,6 @@ const icons = {
 const primaryBand = { inner: 36, outer: PRIMARY_FAN_OUTER };
 const MENU_HIT_SLOP = 5;
 const PRIMARY_DELAY_MS = 200;
-const BACK_DELAY_MS = 180;
 
 export function installCommandMenu({ view, action, menu, caret, details, status }) {
   let insertion = null;
@@ -23,7 +22,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
   let secondary = [];
   let branch = null;
   let active = null;
-  let backedOut = null;
+  let backButton;
   let drawing;
   let pendingSector = null;
   let pendingTimer;
@@ -94,8 +93,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     for (const sector of [...primary, ...secondary]) {
       sector.button.classList.toggle("fan-active", sector === active || sector === branch);
       if (sector.path) {
-        sector.button.hidden = Boolean(branch && sector !== branch);
-        sector.button.classList.toggle("fan-pivot", sector === branch);
+        sector.button.hidden = Boolean(branch);
       }
       if (sector.children) sector.button.setAttribute("aria-expanded", String(sector === branch));
     }
@@ -104,21 +102,20 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
   function selectBranch(sector) {
     for (const item of secondary) item.button.remove();
     branch = sector;
-    secondary = sector?.submenu?.bars ?? [];
+    backButton.hidden = !branch;
+    secondary = sector?.bars ?? [];
     for (const [index, item] of secondary.entries()) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = item.back ? "fan-text-bar fan-back-option" : "fan-text-bar";
-      if (item.back) button.append(editorIcon("ArrowLeft", 18));
-      else button.textContent = item.label;
+      button.className = "fan-text-bar";
+      button.textContent = item.label;
       button.setAttribute("aria-label", item.label);
       button.style.width = `${item.width}px`;
       button.style.height = `${item.height}px`;
       button.style.left = `${item.x}px`;
       button.style.top = `${item.y}px`;
-      button.style.setProperty("--fan-bar-angle", `${item.angle ?? 0}rad`);
-      button.style.setProperty("--fan-enter-x", `${sector.x - item.x}px`);
-      button.style.setProperty("--fan-enter-y", `${sector.y - item.y}px`);
+      button.style.setProperty("--fan-enter-x", `${-item.x}px`);
+      button.style.setProperty("--fan-enter-y", `${-item.y}px`);
       button.style.setProperty("--fan-enter-delay", `${index * 7}ms`);
       item.button = button;
       menu.append(button);
@@ -128,12 +125,6 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
   }
 
   function execute(sector) {
-    if (sector.back) {
-      backedOut = branch;
-      active = null;
-      selectBranch(null);
-      return;
-    }
     close();
     sector.run();
   }
@@ -210,12 +201,8 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     branch = null;
     active = null;
     secondary = [];
-    backedOut = null;
     const items = commandItems(position.target);
     const viewportBounds = getViewportBounds();
-    for (const item of items) {
-      if (item.children) item.children.push({ label: "Back", back: true });
-    }
     const { layout, sectors } = commandFan(items, center, viewportBounds, (primaryBand.inner + primaryBand.outer) / 2);
     primary = sectors;
     menu.classList.toggle("fan-compact", layout.compact);
@@ -230,7 +217,17 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     drawing.setAttribute("class", "fan-art");
     drawing.setAttribute("viewBox", `${-OUTER} ${-OUTER} ${2 * OUTER} ${2 * OUTER}`);
     drawing.setAttribute("aria-hidden", "true");
-    menu.replaceChildren(drawing);
+    backButton = document.createElement("button");
+    backButton.type = "button";
+    backButton.className = "fan-center-back";
+    backButton.hidden = true;
+    backButton.title = "Back";
+    backButton.setAttribute("aria-label", "Back");
+    backButton.style.left = "0px";
+    backButton.style.top = "0px";
+    backButton.style.setProperty("--fan-center-size", `${2 * SUBMENU_CENTER_RADIUS}px`);
+    backButton.append(editorIcon("ArrowLeft", 22));
+    menu.replaceChildren(drawing, backButton);
     drawIcons(primary, primaryBand.inner, primaryBand.outer);
     menu.hidden = false;
     lockMenuInput(view, true);
@@ -245,11 +242,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
 
   function choosePrimary(sector) {
     active = sector;
-    if (sector !== backedOut) {
-      backedOut = null;
-      const next = sector.children ? sector : null;
-      if (next !== branch) selectBranch(next);
-    }
+    if (sector.children) selectBranch(sector);
     paint();
   }
 
@@ -277,7 +270,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
 
   function previewPrimary(sector, dx, dy) {
     const isMove = sector.label === "Move";
-    if (sector === backedOut || sector === active || (isMove && Math.hypot(dx - sector.x, dy - sector.y) > 16)) {
+    if (sector === active || (isMove && Math.hypot(dx - sector.x, dy - sector.y) > 16)) {
       clearPending();
       return;
     }
@@ -306,20 +299,22 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     const dy = y - center.y;
     const radius = Math.hypot(dx, dy);
     const previous = active;
-    const nearPrimary = primaryAt(dx, dy);
-    const nearSecondary = secondaryAt(dx, dy);
     if (branch) {
-      active = nearSecondary;
-      if (nearSecondary?.back) schedule(nearSecondary, BACK_DELAY_MS, () => execute(nearSecondary));
-      else clearPending();
-    } else if (nearPrimary) {
-      previewPrimary(nearPrimary, dx, dy);
-    } else {
-      clearPending();
-      if (radius < primaryBand.inner) {
+      // The first-level sector is outside the center. Only a movement back
+      // into the center after opening a submenu can return to the first level.
+      if (radius <= SUBMENU_CENTER_RADIUS) {
+        clearPending();
         active = null;
-        backedOut = null;
-        if (branch) selectBranch(null);
+        selectBranch(null);
+        return;
+      }
+      active = secondaryAt(dx, dy);
+    } else {
+      const nearPrimary = primaryAt(dx, dy);
+      if (nearPrimary) previewPrimary(nearPrimary, dx, dy);
+      else {
+        clearPending();
+        if (radius < primaryBand.inner) active = null;
       }
     }
     if (previous !== active) paint();
@@ -335,7 +330,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     const y = event.detail.y - center.y;
     const outer = secondaryAt(x, y);
     const inner = primaryAt(x, y);
-    if (outer && !outer.back) execute(outer);
+    if (outer) execute(outer);
     else if (!branch && inner && inner === active && !inner.children && inner.label !== "Move") execute(inner);
     else close();
   });

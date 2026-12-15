@@ -59,129 +59,60 @@ export function sectorPath(sector, inner, outer) {
   return `M ${a.join(" ")} A ${outer} ${outer} 0 0 1 ${b.join(" ")} L ${c.join(" ")} A ${inner} ${inner} 0 0 0 ${d.join(" ")} Z`;
 }
 
-function submenuLayout(entries, parent, center, viewport, listSide = 0) {
-  const height = 27;
-  const root = 52;
-  const step = 0.45;
-  const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
-  const pad = 6;
+export const SUBMENU_CENTER_RADIUS = 22;
+
+function submenuLayout(entries, center, viewport) {
+  const pad = 8;
   const left = viewport.left - center.x + pad;
-  const top = viewport.top - center.y + pad;
   const right = left + viewport.width - 2 * pad;
+  const top = viewport.top - center.y + pad;
   const bottom = top + viewport.height - 2 * pad;
-  const minimumWidth = Math.max(48, Math.ceil(Math.max(...entries.map(item => item.label.length)) * 7.3 + 14));
-  const standardWidth = Math.max(84, minimumWidth);
-  const widths = [...new Set([standardWidth, Math.max(minimumWidth, 78), Math.max(minimumWidth, 72), minimumWidth])];
-  const headings = [{ angle: 0, order: 1 }, { angle: Math.PI, order: -1 }];
-  const reach = root + standardWidth;
-  if (parent.y - top < reach) headings.push({ angle: Math.PI / 2, order: -1 });
-  if (bottom - parent.y < reach) headings.push({ angle: -Math.PI / 2, order: 1 });
-  const fits = bar => {
-    const { x, y, width, angle } = bar;
-    const run = (width - height) / 2;
-    const halfWidth = Math.abs(Math.cos(angle)) * run + height / 2;
-    const halfHeight = Math.abs(Math.sin(angle)) * run + height / 2;
-    return x - halfWidth >= left && x + halfWidth <= right &&
-      y - halfHeight >= top && y + halfHeight <= bottom;
-  };
-
-  function radialBars(items, heading, order, width) {
-    return items.map((item, index) => {
-      const slot = index - (items.length - 1) / 2;
-      const extraSpace = Math.sin(slot * Math.PI / Math.max(1, items.length - 1)) * 0.1;
-      const radialAngle = heading + order * (slot * step + extraSpace);
-      const [dx, dy] = polar(root + width / 2, radialAngle);
-      // The capsule is symmetric; flip it when needed to keep the label upright.
-      const angle = Math.atan(Math.tan(radialAngle));
-      return { ...item, width, height, x: parent.x + dx, y: parent.y + dy, angle };
-    });
-  }
-
-  if (!listSide && entries.length > 4) {
-    const split = Math.ceil(entries.length / 2);
-    for (const width of widths) {
-      const bars = [
-        ...radialBars(entries.slice(0, split), Math.PI, -1, width),
-        ...radialBars(entries.slice(split), 0, 1, width),
-      ];
-      if (bars.every(fits)) {
-        return { bars, side: 0 };
-      }
-    }
-  }
-
-  if (!listSide && entries.length <= 4) {
-    for (const { angle, order } of headings) {
-      for (const width of widths) {
-        const bars = radialBars(entries, angle, order, width);
-        if (bars.every(fits)) return { bars, side: 0 };
-      }
-    }
-  }
-
-  const gap = 6;
-  // Narrow viewports keep the same reading order in aligned columns.
-  const rows = Math.min(entries.length, Math.max(1, Math.floor((bottom - top + gap) / (height + gap))));
+  const height = 32;
+  const gap = 10;
+  const clearance = SUBMENU_CENTER_RADIUS + gap;
+  const stagger = 14;
+  const width = Math.max(78, Math.ceil(Math.max(...entries.map(item => item.label.length)) * 7.3 + 20));
+  const split = Math.ceil(entries.length / 2);
+  const preferredSide = right >= -left ? 1 : -1;
+  const bilateral = left <= -(clearance + width + stagger) && right >= clearance + width + stagger &&
+    split * (height + gap) - gap <= bottom - top;
+  const sideRoom = Math.max(right, -left) - clearance;
+  const maxRows = Math.max(1, Math.floor((bottom - top + gap) / (height + gap)));
+  const rows = bilateral ? Math.min(split, maxRows)
+    : Math.min(entries.length > 4 && sideRoom >= 2 * width + gap ? split : entries.length, maxRows);
   const columns = Math.ceil(entries.length / rows);
+  const barWidth = bilateral ? width : Math.min(width, Math.max(height, (sideRoom - (columns - 1) * gap) / columns));
   const groupHeight = rows * (height + gap) - gap;
-  const side = listSide || (right >= -left ? 1 : -1);
-  const toRight = side > 0;
-  const room = (toRight ? right : -left) - 78;
-  const width = widths.find(candidate => columns * (candidate + gap) - gap <= room) ?? minimumWidth;
-  const groupWidth = columns * (width + gap) - gap;
-  const groupLeft = clamp(toRight ? 78 : -78 - groupWidth, left, right - groupWidth);
-  const groupTop = clamp(parent.y - groupHeight / 2, top, bottom - groupHeight);
-  const bars = entries.map((item, index) => {
+  const groupTop = Math.max(top, Math.min(-groupHeight / 2, bottom - groupHeight));
+
+  return entries.map((item, index) => {
     const column = Math.floor(index / rows);
     const row = index % rows;
-    const x = groupLeft + (toRight ? column : columns - 1 - column) * (width + gap) + width / 2;
     const y = groupTop + row * (height + gap) + height / 2;
-    return { ...item, width, height, x, y };
+    const side = bilateral ? (column % 2 === 0 ? -1 : 1) : preferredSide;
+    const lane = bilateral ? Math.floor(column / 2) : column;
+    const inset = bilateral ? stagger * Math.max(0, 1 - Math.abs(y) / (height + gap)) : 0;
+    const x = side * (clearance + barWidth / 2 + lane * (barWidth + gap) + inset);
+    return { ...item, width: barWidth, height, x, y };
   });
-  return { bars, side };
 }
 
 export function commandFan(entries, center, viewport, primaryRadius) {
-  function prepare(layout) {
-    return fanSectors(entries, layout.start, layout.span).map(sector => {
-      const [x, y] = polar(primaryRadius, (sector.start + sector.end) / 2);
-      return { ...sector, x, y };
-    });
-  }
-
-  let layout = fanLayout(center, viewport);
-  let sectors = prepare(layout);
-  const plans = new Map(sectors.filter(sector => sector.children).map(sector =>
-    [sector.label, submenuLayout(sector.children, sector, center, viewport)]));
-
-  if ([...plans.values()].some(plan => plan.side)) {
-    const rightRoom = viewport.left + viewport.width - center.x;
-    const leftRoom = center.x - viewport.left;
-    const side = rightRoom >= leftRoom ? 1 : -1;
-    const topRoom = center.y - viewport.top;
-    const bottomRoom = viewport.top + viewport.height - center.y;
-    const limit = room => Math.asin(Math.min(0.94, Math.max(0, (room - 16) / primaryRadius)));
-    const from = -limit(topRoom);
-    const to = limit(bottomRoom);
-    layout = { start: side === 1 ? from : Math.PI - to, span: Math.max(0.1, to - from), compact: to - from < 1.8 };
-    sectors = prepare(layout);
-    for (const sector of sectors) {
-      if (!sector.children) continue;
-      const columnSide = plans.get(sector.label).side ? side : 0;
-      plans.set(sector.label, submenuLayout(sector.children, sector, center, viewport, columnSide));
-    }
-  }
-
-  return { layout, sectors: sectors.map(sector => ({ ...sector, submenu: plans.get(sector.label) })) };
+  const layout = fanLayout(center, viewport);
+  const sectors = fanSectors(entries, layout.start, layout.span).map(sector => {
+    const [x, y] = polar(primaryRadius, (sector.start + sector.end) / 2);
+    const bars = sector.children ? submenuLayout(sector.children, center, viewport) : [];
+    return { ...sector, x, y, bars };
+  });
+  return { layout, sectors };
 }
 
 export function barAt(bars, x, y, tolerance = 0) {
   return bars.find(bar => {
     const dx = x - bar.x;
     const dy = y - bar.y;
-    const angle = bar.angle ?? 0;
-    const along = Math.abs(dx * Math.cos(angle) + dy * Math.sin(angle));
-    const across = Math.abs(-dx * Math.sin(angle) + dy * Math.cos(angle));
+    const along = Math.abs(dx);
+    const across = Math.abs(dy);
     const radius = bar.height / 2;
     return Math.hypot(Math.max(0, along - (bar.width / 2 - radius)), across) <= radius + tolerance;
   }) ?? null;

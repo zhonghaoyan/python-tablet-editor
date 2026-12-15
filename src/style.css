@@ -636,7 +636,7 @@ dialog input, dialog select {
 
 #code-menu button.fan-text-bar {
   border-radius: 999px;
-  transform: translate(-50%, -50%) rotate(var(--fan-bar-angle, 0rad)) scale(var(--fan-scale, 1));
+  transform: translate(-50%, -50%) scale(var(--fan-scale, 1));
   color: #234744;
   background: #e6f2ee;
   box-shadow: 0 2px 6px #163c3a26;
@@ -679,26 +679,13 @@ dialog input, dialog select {
   visibility: hidden;
 }
 
-#code-menu button.fan-pivot:not(.fan-text-bar) {
-  width: 44px;
-  height: 44px;
-  --fan-scale: 1;
-  box-shadow: 0 2px 6px #143f3c35;
-}
-
-#code-menu button.fan-pivot .fan-label {
-  font-size: 13px;
-}
-
-#code-menu button.fan-back-option {
-  background: #e3eaf3;
-  color: #30475f;
-}
-
-#code-menu button.fan-back-option.fan-active,
-#code-menu:not(.fan-held) button.fan-back-option:hover {
-  background: #425e7a;
+#code-menu button.fan-center-back {
+  width: var(--fan-center-size);
+  height: var(--fan-center-size);
+  background: #126b65;
   color: #fff;
+  box-shadow: 0 2px 6px #143f3c35;
+  animation: none;
 }
 
 #code-menu.fan-held button, #code-menu.fan-held .fan-sector, #code-menu.fan-held .fan-band {
@@ -920,10 +907,6 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
   font-weight: 650;
 }
 
-#code-menu button.fan-back-option > .editor-icon {
-  transform: rotate(calc(-1 * var(--fan-bar-angle, 0rad)));
-}
-
 #code-menu .fan-dwell-ring {
   position: absolute;
   inset: -4px;
@@ -942,10 +925,6 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   animation: hold-progress var(--fan-dwell-duration) linear both;
-}
-
-#code-menu .fan-back-option .fan-dwell-ring circle {
-  stroke: #425e7a;
 }
 
 @media (prefers-reduced-motion: reduce) {
