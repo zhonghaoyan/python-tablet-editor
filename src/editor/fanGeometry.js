@@ -1,4 +1,4 @@
-const HALF_FAN = Math.PI * 0.46;
+const HALF_FAN = Math.PI / 2;
 export const OUTER = 139;
 export const PRIMARY_FAN_OUTER = 68;
 
@@ -29,11 +29,13 @@ export function fanLayout(point, viewport) {
 
 export function fanSectors(entries, start, span = HALF_FAN * 2) {
   const step = span / entries.length;
-  const inset = Math.min(0.09, step * 0.16) / 2;
+  const halfGap = Math.min(2.5, step * 6);
   return entries.map((entry, index) => ({
     ...entry,
-    start: start + index * step + inset,
-    end: start + (index + 1) * step - inset,
+    start: start + index * step,
+    end: start + (index + 1) * step,
+    startGap: index === 0 ? 0 : halfGap,
+    endGap: index === entries.length - 1 ? 0 : halfGap,
   }));
 }
 
@@ -42,24 +44,29 @@ export function sectorAt(sectors, x, y, inner, outer) {
   const radius = Math.hypot(x, y);
   if (!sectors.length || radius < inner || radius > outer) return null;
   const angle = Math.atan2(y, x);
-  return sectors.find(({ start, end }) => ((angle - start) % TAU + TAU) % TAU <= end - start) ?? null;
+  return sectors.find(({ start, end, startGap, endGap }) => {
+    const offset = ((angle - start) % TAU + TAU) % TAU;
+    return offset >= Math.asin(startGap / radius) &&
+      offset <= end - start - Math.asin(endGap / radius);
+  }) ?? null;
 }
 
-export function sectorPath({ start, end }, inner, outer) {
+export function sectorPath({ start, end, startGap, endGap }, inner, outer) {
   const corner = Math.min(3, inner * (end - start) / 4);
-  const outerAngle = corner / outer;
-  const innerAngle = corner / inner;
+  // A fixed perpendicular offset gives each divider two parallel sides.
+  const startAt = radius => start + Math.asin(startGap / radius);
+  const endAt = radius => end - Math.asin(endGap / radius);
   const point = (r, angle) => polar(r, angle).join(" ");
   return [
-    `M ${point(outer, start + outerAngle)}`,
-    `A ${outer} ${outer} 0 0 1 ${point(outer, end - outerAngle)}`,
-    `Q ${point(outer, end)} ${point(outer - corner, end)}`,
-    `L ${point(inner + corner, end)}`,
-    `Q ${point(inner, end)} ${point(inner, end - innerAngle)}`,
-    `A ${inner} ${inner} 0 0 0 ${point(inner, start + innerAngle)}`,
-    `Q ${point(inner, start)} ${point(inner + corner, start)}`,
-    `L ${point(outer - corner, start)}`,
-    `Q ${point(outer, start)} ${point(outer, start + outerAngle)} Z`,
+    `M ${point(outer, startAt(outer) + corner / outer)}`,
+    `A ${outer} ${outer} 0 0 1 ${point(outer, endAt(outer) - corner / outer)}`,
+    `Q ${point(outer, endAt(outer))} ${point(outer - corner, endAt(outer - corner))}`,
+    `L ${point(inner + corner, endAt(inner + corner))}`,
+    `Q ${point(inner, endAt(inner))} ${point(inner, endAt(inner) - corner / inner)}`,
+    `A ${inner} ${inner} 0 0 0 ${point(inner, startAt(inner) + corner / inner)}`,
+    `Q ${point(inner, startAt(inner))} ${point(inner + corner, startAt(inner + corner))}`,
+    `L ${point(outer - corner, startAt(outer - corner))}`,
+    `Q ${point(outer, startAt(outer))} ${point(outer, startAt(outer) + corner / outer)} Z`,
   ].join(" ");
 }
 

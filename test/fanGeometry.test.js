@@ -36,14 +36,21 @@ test("primary sectors have independent hit regions with gaps and rounded flat en
   const viewport = { left: 0, top: 0, width: 768, height: 480 };
   const entries = [{ label: "Add" }, { label: "Expand selection" }];
   for (const center of [{ x: 384, y: 240 }, { x: 384, y: 12 }, { x: 14, y: 240 }, { x: 754, y: 240 }]) {
-    const { sectors: [first, second] } = commandFan(entries, center, viewport, 52);
+    const { layout, sectors: [first, second] } = commandFan(entries, center, viewport, 52);
     for (const sector of [first, second]) {
       assert.equal(sectorAt([first, second], sector.x, sector.y, 36, 68), sector);
       assert.match(sectorPath(sector, 36, 68), /Q.*L.*Q/);
       assert.ok(center.x + sector.x >= 0 && center.x + sector.x <= viewport.width);
       assert.ok(center.y + sector.y >= 0 && center.y + sector.y <= viewport.height);
     }
-    const [gapX, gapY] = polar(52, (first.end + second.start) / 2);
-    assert.equal(sectorAt([first, second], gapX, gapY, 36, 68), null);
+    if (center.x === 384) assert.equal(layout.span, Math.PI);
+    for (const radius of [37, 52, 67]) {
+      for (const offset of [-2.4, 0, 2.4]) {
+        const [x, y] = polar(radius, first.end + Math.asin(offset / radius));
+        assert.equal(sectorAt([first, second], x, y, 36, 68), null);
+      }
+      const [x, y] = polar(radius, first.end + Math.asin(2.6 / radius));
+      assert.equal(sectorAt([first, second], x, y, 36, 68), second);
+    }
   }
 });
