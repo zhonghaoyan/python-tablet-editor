@@ -148,11 +148,12 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
       label: "Expand selection",
       run: () => setStatementRange(view, range),
     }] : [];
-    const structure = selection.empty
-      ? [{ label: "Add", children: templateEntries(false, target) }]
-      : canWrapStatements(state, selection)
-        ? [{ label: "Wrap", children: templateEntries(true) }]
-        : [];
+    const wrap = !selection.empty && canWrapStatements(state, selection);
+    const insertion = selection.empty && !editorHasFocus(view)
+      ? target ?? selection.head
+      : selection.from;
+    const structure = [{ label: wrap ? "Wrap" : "Add",
+      children: wrap ? templateEntries(true) : templateEntries(false, insertion) }];
     if (selection.empty) return [...structure, ...select];
 
     const items = [

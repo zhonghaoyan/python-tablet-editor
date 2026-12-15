@@ -103,10 +103,11 @@ export function templateEdit(view, kind, wrap = false, position = null) {
     edit(view, { ...bounds, insert: scaffold });
     setStatementRange(view, { from: bounds.from + indent.length, to: bounds.from + scaffold.length });
   } else {
-    const blank = !last.text.trim();
-    const from = blank ? last.from : last.to;
-    const insert = (blank ? "" : "\n") + scaffold;
-    edit(view, { from, to: last.to, insert }, from + (blank ? 0 : 1) + indent.length);
+    const from = target.from;
+    const before = prefix.trim() ? "\n" + indent : indent.slice(prefix.length);
+    const insertion = before + scaffold.slice(indent.length);
+    const after = from < last.to ? "\n" + (prefix.trim() ? indent : prefix) : "";
+    edit(view, { from, insert: insertion + after }, from + before.length);
   }
   return true;
 }

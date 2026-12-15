@@ -75,3 +75,13 @@ test("parameter swap preserves annotations and refuses crossing a default bounda
   view.dispatch({ changes: parameterSwap(view.state, second, -1) });
   assert.equal(view.state.doc.toString(), "def f(second: str, first: int, third=3):\n    pass\n");
 });
+
+test("Add inserts at the exact caret offset without replacing existing code", () => {
+  const view = viewFor("    total = sum(group)\n");
+  const source = view.state.doc.toString();
+  const from = source.indexOf("sum");
+  assert.ok(templateEdit(view, "if", false, from));
+  assert.equal(view.state.doc.toString(),
+    "    total = \n    if True:\n        pass\n    sum(group)\n");
+  assert.equal(view.state.selection.main.head, from + 5);
+});
