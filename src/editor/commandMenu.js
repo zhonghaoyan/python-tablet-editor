@@ -182,15 +182,26 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     return items;
   }
 
-  function getViewportBounds() {
+  function getEditorBounds() {
     const viewport = window.visualViewport;
-    return {
-      left: viewport?.offsetLeft ?? 0, top: viewport?.offsetTop ?? 0,
-      width: viewport?.width ?? window.innerWidth, height: viewport?.height ?? window.innerHeight,
-    };
+    const viewportLeft = viewport?.offsetLeft ?? 0;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const scroller = view.scrollDOM;
+    const rect = scroller.getBoundingClientRect();
+    const editorLeft = rect.left + scroller.clientLeft;
+    const editorTop = rect.top + scroller.clientTop;
+    const left = Math.max(editorLeft, viewportLeft);
+    const top = Math.max(editorTop, viewportTop);
+    const right = Math.min(editorLeft + (scroller.clientWidth || rect.width),
+      viewportLeft + (viewport?.width ?? window.innerWidth));
+    const bottom = Math.min(editorTop + (scroller.clientHeight || rect.height),
+      viewportTop + (viewport?.height ?? window.innerHeight));
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
   }
 
   function openHeld(position) {
+    const bounds = getEditorBounds();
+    if (bounds.width <= 0 || bounds.height <= 0) return;
     clearPending();
     center = position;
     held = true;
@@ -198,14 +209,16 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     active = null;
     secondary = [];
     const items = commandItems(position.target);
-    const viewportBounds = getViewportBounds();
-    const { layout, sectors } = commandFan(items, center, viewportBounds, (primaryBand.inner + primaryBand.outer) / 2);
+    const { layout, sectors } = commandFan(items, center, bounds, (primaryBand.inner + primaryBand.outer) / 2);
     primary = sectors;
     primaryLayout = layout;
     menu.classList.toggle("fan-held", held);
     menu.classList.remove("fan-expanded");
     menu.style.left = `${center.x}px`;
     menu.style.top = `${center.y}px`;
+    const left = bounds.left - center.x, right = bounds.right - center.x;
+    const top = bounds.top - center.y, bottom = bounds.bottom - center.y;
+    menu.style.clipPath = `polygon(${left}px ${top}px, ${right}px ${top}px, ${right}px ${bottom}px, ${left}px ${bottom}px)`;
     const [haloX, haloY] = polar(54, layout.start + layout.span / 2);
     menu.style.setProperty("--fan-halo-x", `${haloX + layout.offsetX}px`);
     menu.style.setProperty("--fan-halo-y", `${haloY + layout.offsetY}px`);

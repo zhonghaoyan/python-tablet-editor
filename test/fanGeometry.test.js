@@ -66,6 +66,11 @@ test("edge and corner opening keeps the entire semicircle inside the viewport", 
     assert.ok(Math.abs((start + span / 2) * 180 / Math.PI - angle) < 1e-8);
     if (x === 384 || y === 240) assert.ok(Math.hypot(offsetX, offsetY) < 1e-8);
     else assert.ok(Math.hypot(offsetX, offsetY) > 0);
+    if (x !== 384 && y !== 240) {
+      const cornerReach = PRIMARY_FAN_OUTER / Math.sqrt(2);
+      assert.ok(Math.abs((x < 384 ? x + offsetX : viewport.width - x - offsetX) - cornerReach) < 1e-8);
+      assert.ok(Math.abs((y < 240 ? y + offsetY : viewport.height - y - offsetY) - cornerReach) < 1e-8);
+    }
     for (let step = 0; step <= 180; step++) {
       const [dx, dy] = polar(PRIMARY_FAN_OUTER, start + step * Math.PI / 180);
       assert.ok(x + offsetX + dx >= 0 && x + offsetX + dx <= viewport.width);

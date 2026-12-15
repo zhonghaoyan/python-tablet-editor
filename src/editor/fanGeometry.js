@@ -16,10 +16,18 @@ export function fanLayout(point, viewport) {
   const dx = horizontal;
   const dy = horizontal || vertical ? vertical : -1;
   const [axisX, axisY] = polar(1, direction);
-  const left = reach * (dx > 0 ? Math.abs(axisY) : 1);
-  const right = reach * (dx < 0 ? Math.abs(axisY) : 1);
-  const top = reach * (dy > 0 ? Math.abs(axisX) : 1);
-  const bottom = reach * (dy < 0 ? Math.abs(axisX) : 1);
+  const radius = horizontal && vertical ? PRIMARY_FAN_OUTER : reach;
+  const left = radius * (dx > 0 ? Math.abs(axisY) : 1);
+  const right = radius * (dx < 0 ? Math.abs(axisY) : 1);
+  const top = radius * (dy > 0 ? Math.abs(axisX) : 1);
+  const bottom = radius * (dy < 0 ? Math.abs(axisX) : 1);
+  if (horizontal && vertical && left + right <= viewport.width && top + bottom <= viewport.height) {
+    return {
+      start: direction - HALF_FAN, span: Math.PI,
+      offsetX: (horizontal > 0 ? left : viewport.width - right) - x,
+      offsetY: (vertical > 0 ? top : viewport.height - bottom) - y,
+    };
+  }
   const offsetX = Math.max(left, Math.min(x, viewport.width - right)) - x;
   const offsetY = Math.max(top, Math.min(y, viewport.height - bottom)) - y;
   return { start: direction - HALF_FAN, span: Math.PI, offsetX, offsetY };
