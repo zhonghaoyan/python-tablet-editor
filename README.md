@@ -43,7 +43,7 @@ Run executes the current file in a Pyodide web worker. It needs an internet conn
 
 Tap a line number to select all the text on that line. Double-tap it to select the statement or clause on that line, including its body when present. Drag vertically from the gutter to follow one line at a time. Double-tap and drag on the second press to extend the selection across multiple lines.
 
-Use the toolbar icons to copy or cut a selection. Paste replaces the selection or inserts at the caret. Hold in the code area for about 550 ms to open the radial menu, then slide to a command and release. In a submenu, slide back to the original touch point to return to the first level. Expand selection starts with the syntax element at the caret, or at the touched position when the editor has no focus. Each further use selects the next enclosing expression, including across lines, and stops at the outermost expression. The menu offers comparison replacement for a selected comparison operator and Negate for a complete condition. With a selection, hold inside it to see the rest of the commands. The branch icon opens Wrap for complete statements. Otherwise, it opens Add and inserts at the caret or the start of a partial selection. Move accepts partial selections. The condition negation command is displayed as `not()`. A Move dropped inside its original selection uses the touched character offset in the resulting document, up to the end of the remaining text. Details shows editable Python tokens contained in the selection.
+Use the toolbar icons to copy or cut a selection. Paste replaces the selection or inserts at the caret. Hold in the code area for about 550 ms to open the radial menu, then slide to a command and release. In a submenu, slide back to the original touch point to return to the first level. Expand selection starts with the syntax element at the caret, or at the touched position when the editor has no focus. Each further use selects the next enclosing expression, including across lines, and stops at the outermost expression. The menu offers comparison replacement for a selected comparison operator and Negate for a complete condition. With a selection, hold inside it to see the rest of the commands. The branch icon opens Wrap for complete statements. Otherwise, it opens Add and inserts at the caret or the start of a partial selection. Move accepts partial selections. The condition negation command is displayed as `not()`. A Move dropped inside its original selection uses the touched character offset in the resulting document, up to the end of the remaining text. Select a function definition, call, or callee name and choose Ref to open the right-hand panel. It shows signatures and descriptions for supported built-ins and definitions found in the current file.
 
 A fresh browser workspace contains `structure_selection_test.py`. The same file is available in `examples/`. If you already have files saved in this browser, create a file with that name and paste the fixture into it. Suggested checks:
 
@@ -59,11 +59,9 @@ A fresh browser workspace contains `structure_selection_test.py`. The same file 
 
 Run the automated statement-boundary tests with `npm test`.
 
-## Details
+## Ref
 
-Select a statement from its line number and tap the toolbar’s **Details** button. Tap a name or operator in the bottom panel, then use **Apply** to update that occurrence in the editor. Multi-line selections group controls by source line. The Undo button reverses the edit.
-
-The panel supports editing variable, attribute, and parameter names and replacing supported operators. Name changes apply only to the selected occurrence.
+Select a function definition, call, or callee name, then open **Ref** from the context menu or toolbar. The right-hand panel shows read-only reference information.
 
 ## P1 manual testing
 

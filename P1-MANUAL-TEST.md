@@ -28,10 +28,7 @@ Use regular text selection in the code and statement selection in the line-numbe
 | Radial cancellation | In a submenu, lift in the blank center or outside all command bars. | The menu clears and the document stays unchanged. |
 | F14 | Select `middle = 20`, hold the highlighted code, slide onto **Move** and wait for its progress ring to finish, then drag to the start of an empty line and release. Repeat with a drop inside the original highlight. | An insertion caret follows the pointer over the editor. The first drop moves the text. For a drop inside the highlight, the moved text starts at the touched offset in the resulting document, up to the end of the remaining text. Undo the successful move. |
 | F15 | Drag over the line numbers beside the two `score = ...` assignments. Choose **Wrap → if**. Repeat with `for`, `while`, or `def`. | The wrapper is inserted at the original indentation and both statements are indented inside it. Undo each try. |
-| F16 | Select the `describe` function, hold the selection, slide directly to **Details** and release. Expand a body line, then close the panel. | Details keeps the main selection and reveals token buttons under each source line. The toolbar Details icon is also a shortcut. |
-| F17 | Select `score = first + second`, open Details, tap `first`, type `left_value` and tap **Apply**. | The selected occurrence alone changes. Try entering `for` to see validation, then undo the valid edit. |
-| F18 | Select the same assignment, open Details, tap `+`, choose `-` and apply. | The operator changes and the main selection stays highlighted. Undo. |
-| F19 | Select the `def describe(...)` header. In Details, tap `second`, then tap ↑. Try renaming a parameter using **Apply**. | The signature becomes `describe(second, first, third=3)`. The body and call sites keep their original text. Undo. |
+| F16 | Select the `describe` function, hold the selection, slide to **Ref**, then close the panel. Select an ordinary variable next. | The right panel shows the function signature and reference information. The ordinary variable has no Ref entry. |
 
 ## Prototype boundaries
 

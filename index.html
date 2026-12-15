@@ -15,7 +15,7 @@
         <button id="cut-code" class="toolbar-button" title="Cut" aria-label="Cut" disabled><span data-editor-icon="Scissors"></span></button>
         <button id="paste-code" class="toolbar-button" title="Paste" aria-label="Paste" disabled><span data-editor-icon="Clipboard"></span></button>
         <button id="comment-code" class="toolbar-button" title="Toggle comment" aria-label="Toggle comment" disabled><span data-editor-icon="Hash"></span></button>
-        <button id="toggle-details" class="toolbar-button" title="Details" aria-label="Details" aria-controls="details-panel" aria-expanded="false" disabled><span data-editor-icon="ListTree"></span></button>
+        <button id="toggle-ref" class="toolbar-button" title="Ref" aria-label="Ref" aria-controls="ref-panel" aria-expanded="false" hidden><span data-editor-icon="BookOpen"></span></button>
         <button id="run-file" class="toolbar-button" title="Run Python" aria-label="Run Python"><span data-editor-icon="Play"></span></button>
         <span id="storage-status" role="status"></span>
         <span id="code-status" role="status"></span>
@@ -53,24 +53,13 @@
             </div>
             <pre id="run-output" aria-label="Program output"></pre>
           </section>
-          <section id="details-panel" aria-labelledby="details-title" hidden>
-            <header class="details-header">
-              <h2 id="details-title">Details</h2>
-              <button type="button" id="close-details" aria-label="Close details"><span data-editor-icon="X"></span></button>
+          <section id="ref-panel" aria-labelledby="ref-title" hidden>
+            <header class="ref-header">
+              <h2 id="ref-title">Ref</h2>
+              <button type="button" id="close-ref" aria-label="Close reference"><span data-editor-icon="X"></span></button>
             </header>
-            <p id="details-summary"></p>
-            <div id="detail-items"></div>
-            <form id="detail-form" hidden>
-              <label>
-                <span id="detail-label"></span>
-                <input id="detail-name" autocomplete="off" autocapitalize="off" spellcheck="false">
-                <select id="detail-operator"></select>
-              </label>
-              <button type="submit">Apply</button>
-              <button type="button" id="parameter-up" aria-label="Move parameter earlier" hidden><span data-editor-icon="ArrowUp"></span></button>
-              <button type="button" id="parameter-down" aria-label="Move parameter later" hidden><span data-editor-icon="ArrowDown"></span></button>
-              <p id="detail-error" role="alert"></p>
-            </form>
+            <pre id="ref-signature"></pre>
+            <p id="ref-summary"></p>
           </section>
           <p id="input-hint" role="status" hidden></p>
           <div id="input-context" class="input-row" role="group" hidden></div>

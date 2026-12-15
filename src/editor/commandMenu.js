@@ -2,11 +2,12 @@ import { editorIcon } from "../icons.js";
 import { indentStatements, moveStatement, templateEdit, templates } from "./codeActions.js";
 import { activeSelection, editorHasFocus, lockMenuInput, setStatementRange, touchSelectionSpec } from "./structureSelection.js";
 import { contextualEdit, selectElementAt, selectParentOf } from "./contextSelection.js";
+import { selectedFunctionInfo } from "./functionInfo.js";
 import { canWrapStatements } from "./pythonSyntax.js";
 import { commandFan, sectorAt, sectorPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER, SUBMENU_CENTER_RADIUS } from "./fanGeometry.js";
 
 const icons = {
-  Move: "Move", Details: "ListTree",
+  Move: "Move", Ref: "BookOpen",
   "Expand selection": "ExpandSelection", Add: "GitBranch", Wrap: "GitBranch",
 };
 
@@ -14,7 +15,7 @@ const primaryBand = { inner: 36, outer: PRIMARY_FAN_OUTER };
 const MENU_HIT_SLOP = 5;
 const PRIMARY_DELAY_MS = 200;
 
-export function installCommandMenu({ view, menu, caret, details, status }) {
+export function installCommandMenu({ view, menu, caret, openReference, status }) {
   let insertion = null;
   let held = false;
   let center;
@@ -160,10 +161,8 @@ export function installCommandMenu({ view, menu, caret, details, status }) {
       ...structure,
       ...select,
       { label: "Move", run: startMove },
-      { label: "Details", run() {
-        if (details.getAttribute("aria-expanded") !== "true") details.click();
-      } },
     ];
+    if (selectedFunctionInfo(state, selection)) items.push({ label: "Ref", run: openReference });
     const edit = contextualEdit(state, selection);
     if (edit) {
       const replace = insert => view.dispatch({

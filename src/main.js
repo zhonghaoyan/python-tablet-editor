@@ -9,7 +9,7 @@ import { EditorView } from "@codemirror/view";
 import { createEditor, createEditorState } from "./editor/createEditor.js";
 import { loadProject, saveProject, childrenOf, contains, entryPath } from "./project.js";
 import { installProjectDrag } from "./projectDrag.js";
-import { createDetailsPanel } from "./editor/detailsPanel.js";
+import { createReferencePanel } from "./editor/detailsPanel.js";
 import { activeSelection, isMenuInputLocked, structureSelection } from "./editor/structureSelection.js";
 import structureTest from "../examples/structure_selection_test.py?raw";
 import sample from "./sample.py?raw";
@@ -30,7 +30,7 @@ const useKeyboardProxy = new URLSearchParams(window.location.search).get("input"
 const editorExtensions = [structureSelection, useKeyboardProxy ? keyboardProxy : [], EditorView.updateListener.of(update => {
   refreshEditorButtons(update.state);
   inputAssist.refresh(update.state, Boolean(project.active));
-  details.refresh(update.state, Boolean(project.active));
+  reference.refresh(update.state, Boolean(project.active));
   if (!update.docChanged) return;
   const entry = findEntry(project.active);
   if (!entry) return;
@@ -56,20 +56,13 @@ const runner = createPythonRunner({
   },
 });
 
-const details = createDetailsPanel({
+const reference = createReferencePanel({
   view: editor,
-  button: element("toggle-details"),
-  panel: element("details-panel"),
-  close: element("close-details"),
-  summary: element("details-summary"),
-  list: element("detail-items"),
-  form: element("detail-form"),
-  label: element("detail-label"),
-  name: element("detail-name"),
-  operator: element("detail-operator"),
-  error: element("detail-error"),
-  up: element("parameter-up"),
-  down: element("parameter-down"),
+  button: element("toggle-ref"),
+  panel: element("ref-panel"),
+  close: element("close-ref"),
+  summary: element("ref-summary"),
+  signature: element("ref-signature"),
 });
 
 const inputAssist = installInputAssist({
@@ -85,7 +78,7 @@ const commands = installCommandMenu({
   menu: element("code-menu"),
   caret: element("insertion-caret"),
   status: codeStatus,
-  details: element("toggle-details"),
+  openReference: reference.open,
 });
 for (const action of ["copy", "cut", "paste"]) {
   const button = element(`${action}-code`);
@@ -133,7 +126,7 @@ function showFile(id) {
   refreshEditorButtons(editor.state);
   inputAssist.refresh(editor.state, Boolean(entry));
   element("comment-code").disabled = !entry;
-  details.refresh(editor.state, Boolean(entry));
+  reference.refresh(editor.state, Boolean(entry));
   runner.refresh();
 }
 
