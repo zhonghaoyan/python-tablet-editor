@@ -2,11 +2,12 @@ import { editorIcon } from "../icons.js";
 import { indentStatements, moveStatement, templateEdit, templates } from "./codeActions.js";
 import { activeSelection, editorHasFocus, lockMenuInput, setStatementRange, touchSelectionSpec } from "./structureSelection.js";
 import { contextualEdit, selectElementAt, selectParentOf } from "./contextSelection.js";
+import { canWrapStatements } from "./pythonSyntax.js";
 import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER } from "./fanGeometry.js";
 
 const icons = {
   Move: "Move", Edit: "Pencil", Details: "ListTree", Delete: "Trash2", Duplicate: "CopyPlus",
-  "Select parent": "Scaling",
+  "Select parent": "Scaling", Add: "Braces", Wrap: "Braces",
 };
 
 const primaryBand = { inner: 36, outer: PRIMARY_FAN_OUTER };
@@ -161,12 +162,17 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       shortLabel: selection.empty ? "Select\nelement" : undefined,
       run: () => setStatementRange(view, range),
     }] : [];
-    if (selection.empty) return [...select, { label: "Add", children: templateEntries(false, target) }];
+    const structure = selection.empty
+      ? [{ label: "Add", children: templateEntries(false, target) }]
+      : canWrapStatements(state, selection)
+        ? [{ label: "Wrap", children: templateEntries(true) }]
+        : [];
+    if (selection.empty) return [...structure, ...select];
 
     const items = [
+      ...structure,
       ...select,
       { label: "Move", run: startMove },
-      { label: "Wrap", children: templateEntries(true) },
       { label: "Edit", children: [
         { label: "Delete", run: () => void action("delete") },
         { label: "Duplicate", run: () => void action("duplicate") },
@@ -186,7 +192,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
         items.push({ label: "Comparison", shortLabel: "Compare",
           children: edit.comparisons.map(label => ({ label, run: () => replace(label) })) });
       } else {
-        items.push({ label: "Negate condition", shortLabel: "Negate",
+        items.push({ label: "Negate condition", shortLabel: "not()",
           run: () => replace(edit.replacement) });
       }
     }

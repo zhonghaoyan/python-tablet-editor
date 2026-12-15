@@ -7,6 +7,7 @@ export function readPythonSyntax(state, through = state.doc.length) {
 }
 
 const statementContainers = new Set(["Script", "Body", "MatchBody", "StatementGroup"]);
+const clauseKeywords = new Set(["elif", "else", "except", "finally"]);
 const nonStatements = new Set(["Comment", "StatementGroup", ":", ";"]);
 
 function statementAncestors(node) {
@@ -58,10 +59,24 @@ export function pythonStatementRange(state, position, enclosing = false) {
     const prefix = state.sliceDoc(first, before).trimEnd().replace(/;\s*$/, "").trimEnd();
     if (prefix) statements = statementAncestors(tree.resolveInner(first + prefix.length, -1));
   }
-  const target = enclosing === "nearest"
-    ? statements.find(isCompound) ?? statements[0]
-    : enclosing ? statements.slice(1).find(isCompound) ?? statements[0] : statements[0];
+  const target = enclosing === true
+    ? statements.slice(1).find(isCompound) ?? statements[0]
+    : statements[0];
   if (!target || target.from === target.to) return null;
+
+  // Lezer represents these clause headers and suites as siblings on the
+  // compound statement. Select only the clause that begins on this line.
+  const keyword = enclosing === "own" && tree.resolveInner(first, 1);
+  if (keyword && clauseKeywords.has(keyword.name) && keyword.from === first &&
+      keyword.parent?.from === target.from && keyword.parent?.to === target.to) {
+    for (let sibling = keyword.nextSibling; sibling; sibling = sibling.nextSibling) {
+      if (sibling.type.isError || clauseKeywords.has(sibling.name)) return null;
+      if (sibling.name !== "Body") continue;
+      if (!hasReliableBoundaries(sibling)) return null;
+      return { from: first, to: first + state.sliceDoc(first, sibling.to).trimEnd().length };
+    }
+    return null;
+  }
 
   if (!hasReliableBoundaries(target)) return null;
   const text = state.sliceDoc(target.from, target.to).trimEnd();
@@ -88,4 +103,18 @@ export function pythonStatementSpan(state, start, end) {
     return { from, to: from + state.sliceDoc(from, to).trimEnd().length };
   }
   return { from: Math.min(left.from, right.from), to: Math.max(left.to, right.to) };
+}
+
+export function canWrapStatements(state, selection) {
+  const selected = state.sliceDoc(selection.from, selection.to);
+  const from = selection.from + selected.length - selected.trimStart().length;
+  const to = selection.from + selected.trimEnd().length;
+  if (from >= to) return false;
+  const firstLine = state.doc.lineAt(from);
+  if (state.sliceDoc(firstLine.from, from).trim()) return false;
+  // A line selection may include an inline comment after the final statement.
+  const statements = pythonStatementSpan(state, from, to - 1);
+  if (!statements || statements.from !== from || statements.to > to) return false;
+  const remaining = state.sliceDoc(statements.to, state.doc.lineAt(to).to);
+  return /^[ \t]*(?:#.*)?$/.test(remaining);
 }

@@ -3,7 +3,7 @@ import test from "node:test";
 import { EditorState } from "@codemirror/state";
 import { python } from "@codemirror/lang-python";
 import { contextualEdit, selectElementAt, selectParentOf } from "../src/editor/contextSelection.js";
-import { pythonStatementRange } from "../src/editor/pythonSyntax.js";
+import { canWrapStatements, pythonStatementRange } from "../src/editor/pythonSyntax.js";
 
 const stateFor = doc => EditorState.create({ doc, extensions: [python()] });
 const text = (state, range) => range && state.sliceDoc(range.from, range.to);
@@ -48,4 +48,16 @@ test("expression expansion crosses line breaks and stops at the condition", () =
   assert.equal(text(state, condition), "(a > b\n    and ready)");
   assert.equal(selectParentOf(state, condition), null);
   assert.equal(contextualEdit(state, { from: 0, to: state.doc.length }), null);
+});
+
+test("the structure menu can wrap statements but not fragments of a Python expression", () => {
+  const state = stateFor("if a > b:\n    print(a) # note\n    print(b)\n");
+  const { doc } = state;
+  const body = doc.line(2);
+  assert.equal(canWrapStatements(state, { from: 3, to: 8 }), false);
+  assert.equal(canWrapStatements(state, { from: 0, to: doc.line(1).to }), false);
+  assert.equal(canWrapStatements(state, { from: 0, to: doc.length }), true);
+  assert.equal(canWrapStatements(state, { from: body.from, to: body.to }), true);
+  assert.equal(canWrapStatements(state, { from: body.from, to: doc.line(3).to }), true);
+  assert.equal(canWrapStatements(state, { from: body.from + 4, to: body.from + 9 }), false);
 });
