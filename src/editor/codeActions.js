@@ -154,16 +154,5 @@ export function createCodeActions(view, notify) {
       notify(action === "copy" ? "Copied" : "Cut");
     }
     if (action === "cut" || action === "delete") edit(view, { from: range.from, to: range.to, insert: "" });
-    if (action === "duplicate") {
-      if (!selectedStatement(state)) {
-        edit(view, { from: range.to, insert: text });
-        return;
-      }
-      const line = view.state.doc.lineAt(range.from);
-      const prefix = view.state.sliceDoc(line.from, range.from);
-      const insert = prefix.trim() ? "; " + text : "\n" + prefix + text;
-      edit(view, { from: range.to, insert });
-      if (selectedStatement(state)) setStatementRange(view, range);
-    }
   };
 }

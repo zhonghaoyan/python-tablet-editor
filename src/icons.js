@@ -1,13 +1,13 @@
 import {
   ArrowDown, ArrowLeft, ArrowUp, Braces, Brackets, ChevronDown, ChevronRight, Clipboard,
-  Command, Copy, CopyPlus, Ellipsis, FileCode, FilePlus, FolderClosed, FolderOpen,
+  Command, Copy, Ellipsis, FileCode, FilePlus, FolderClosed, FolderOpen,
   FolderPlus, Hash, ListTree, Move, PanelLeft, Pencil, Play,
   Redo2, Scaling, Scissors, Square, Trash2, Undo2, X, createElement,
 } from "lucide";
 
 const iconNodes = {
   ArrowDown, ArrowLeft, ArrowUp, Braces, Brackets, ChevronDown, ChevronRight, Clipboard,
-  Command, Copy, CopyPlus, Ellipsis, FileCode, FilePlus, FolderClosed, FolderOpen,
+  Command, Copy, Ellipsis, FileCode, FilePlus, FolderClosed, FolderOpen,
   FolderPlus, Hash, ListTree, Move, PanelLeft, Pencil, Play,
   Redo2, Scaling, Scissors, Square, Trash2, Undo2, X,
 };

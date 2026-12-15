@@ -6,7 +6,7 @@ import { canWrapStatements } from "./pythonSyntax.js";
 import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER } from "./fanGeometry.js";
 
 const icons = {
-  Move: "Move", Edit: "Pencil", Details: "ListTree", Delete: "Trash2", Duplicate: "CopyPlus",
+  Move: "Move", Details: "ListTree", Delete: "Trash2",
   "Select parent": "Scaling", Add: "Braces", Wrap: "Braces",
 };
 
@@ -173,10 +173,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       ...structure,
       ...select,
       { label: "Move", run: startMove },
-      { label: "Edit", children: [
-        { label: "Delete", run: () => void action("delete") },
-        { label: "Duplicate", run: () => void action("duplicate") },
-      ] },
+      { label: "Delete", run: () => void action("delete") },
       { label: "Details", run() {
         if (details.getAttribute("aria-expanded") !== "true") details.click();
       } },
