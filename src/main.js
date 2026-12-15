@@ -82,7 +82,6 @@ const codeStatus = element("code-status");
 const codeAction = createCodeActions(editor, message => { codeStatus.textContent = message; });
 const commands = installCommandMenu({
   view: editor,
-  action: codeAction,
   menu: element("code-menu"),
   caret: element("insertion-caret"),
   status: codeStatus,

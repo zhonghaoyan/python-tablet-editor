@@ -6,7 +6,7 @@ import { canWrapStatements } from "./pythonSyntax.js";
 import { commandFan, sectorAt, sectorPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER, SUBMENU_CENTER_RADIUS } from "./fanGeometry.js";
 
 const icons = {
-  Move: "Move", Details: "ListTree", Delete: "Trash2",
+  Move: "Move", Details: "ListTree",
   "Expand selection": "ExpandSelection", Add: "GitBranch", Wrap: "GitBranch",
 };
 
@@ -14,7 +14,7 @@ const primaryBand = { inner: 36, outer: PRIMARY_FAN_OUTER };
 const MENU_HIT_SLOP = 5;
 const PRIMARY_DELAY_MS = 200;
 
-export function installCommandMenu({ view, action, menu, caret, details, status }) {
+export function installCommandMenu({ view, menu, caret, details, status }) {
   let insertion = null;
   let held = false;
   let center;
@@ -159,7 +159,6 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       ...structure,
       ...select,
       { label: "Move", run: startMove },
-      { label: "Delete", run: () => void action("delete") },
       { label: "Details", run() {
         if (details.getAttribute("aria-expanded") !== "true") details.click();
       } },

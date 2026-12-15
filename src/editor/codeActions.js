@@ -153,6 +153,6 @@ export function createCodeActions(view, notify) {
       navigator.clipboard?.writeText(text).catch(() => {});
       notify(action === "copy" ? "Copied" : "Cut");
     }
-    if (action === "cut" || action === "delete") edit(view, { from: range.from, to: range.to, insert: "" });
+    if (action === "cut") edit(view, { from: range.from, to: range.to, insert: "" });
   };
 }
