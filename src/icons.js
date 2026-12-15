@@ -6,6 +6,9 @@ import {
 } from "lucide";
 
 const iconNodes = {
+  SelectElement: [
+    ["path", { d: "M2 6v12M22 6v12M5 12h14m-11-3-3 3 3 3m8-6 3 3-3 3" }],
+  ],
   ArrowDown, ArrowLeft, ArrowUp, Brackets, ChevronDown, ChevronRight, Clipboard,
   Command, Copy, Ellipsis, FileCode, FilePlus, FolderClosed, FolderOpen,
   FolderPlus, GitBranch, Hash, ListTree, Move, PanelLeft, Pencil, Play,

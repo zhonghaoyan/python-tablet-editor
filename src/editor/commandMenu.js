@@ -7,7 +7,7 @@ import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY
 
 const icons = {
   Move: "Move", Details: "ListTree", Delete: "Trash2",
-  "Select parent": "Scaling", Add: "GitBranch", Wrap: "GitBranch",
+  "Select element": "SelectElement", "Select parent": "Scaling", Add: "GitBranch", Wrap: "GitBranch",
 };
 
 const primaryBand = { inner: 36, outer: PRIMARY_FAN_OUTER };
@@ -159,7 +159,6 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       : selectParentOf(state, selection);
     const select = range ? [{
       label: selection.empty ? "Select element" : "Select parent",
-      shortLabel: selection.empty ? "Select\nelement" : undefined,
       run: () => setStatementRange(view, range),
     }] : [];
     const structure = selection.empty
