@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { barAt, commandFan, polar, sectorAt, sectorPath, SUBMENU_CENTER_RADIUS } from "../src/editor/fanGeometry.js";
+import { barAt, commandFan, fanLayout, polar, PRIMARY_FAN_OUTER, sectorAt, sectorPath, SUBMENU_CENTER_RADIUS } from "../src/editor/fanGeometry.js";
 
 test("submenu capsules stay horizontal and inside the viewport around the return zone", () => {
   const viewport = { left: 0, top: 0, width: 768, height: 480 };
@@ -51,6 +51,25 @@ test("primary sectors have independent hit regions with gaps and rounded flat en
       }
       const [x, y] = polar(radius, first.end + Math.asin(2.6 / radius));
       assert.equal(sectorAt([first, second], x, y, 36, 68), second);
+    }
+  }
+});
+
+test("edge and corner opening keeps the entire semicircle inside the viewport", () => {
+  const viewport = { left: 10, top: 20, width: 768, height: 480 };
+  for (const [x, y, angle] of [
+    [384, 240, -90], [384, 2, 90], [384, 478, -90], [2, 240, 0], [766, 240, 180],
+    [2, 2, 45], [766, 2, 135], [2, 478, -45], [766, 478, -135],
+  ]) {
+    const { start, span, offsetX, offsetY } = fanLayout({ x: x + viewport.left, y: y + viewport.top }, viewport);
+    assert.equal(span, Math.PI);
+    assert.ok(Math.abs((start + span / 2) * 180 / Math.PI - angle) < 1e-8);
+    if (x === 384 || y === 240) assert.ok(Math.hypot(offsetX, offsetY) < 1e-8);
+    else assert.ok(Math.hypot(offsetX, offsetY) > 0);
+    for (let step = 0; step <= 180; step++) {
+      const [dx, dy] = polar(PRIMARY_FAN_OUTER, start + step * Math.PI / 180);
+      assert.ok(x + offsetX + dx >= 0 && x + offsetX + dx <= viewport.width);
+      assert.ok(y + offsetY + dy >= 0 && y + offsetY + dy <= viewport.height);
     }
   }
 });

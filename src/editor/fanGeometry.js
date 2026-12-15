@@ -12,19 +12,17 @@ export function fanLayout(point, viewport) {
   const reach = PRIMARY_FAN_OUTER + 4;
   const horizontal = x < reach ? 1 : viewport.width - x < reach ? -1 : 0;
   const vertical = y < reach ? 1 : viewport.height - y < reach ? -1 : 0;
-  const direction = Math.atan2(vertical || -1, horizontal);
-  const step = Math.PI / 180;
-  const fits = angle => {
-    const [dx, dy] = polar(reach, angle);
-    return x + dx >= 0 && x + dx <= viewport.width && y + dy >= 0 && y + dy <= viewport.height;
-  };
-  let start = direction;
-  let end = direction;
-  while (direction - start < Math.PI && fits(start - step)) start -= step;
-  while (end - direction < Math.PI && fits(end + step)) end += step;
-  const span = Math.min(2 * HALF_FAN, end - start);
-  start = Math.max(start, Math.min(direction - span / 2, end - span));
-  return { start, span, compact: span < 1.8 };
+  const direction = horizontal || vertical ? Math.atan2(vertical, horizontal) : -HALF_FAN;
+  const dx = horizontal;
+  const dy = horizontal || vertical ? vertical : -1;
+  const [axisX, axisY] = polar(1, direction);
+  const left = reach * (dx > 0 ? Math.abs(axisY) : 1);
+  const right = reach * (dx < 0 ? Math.abs(axisY) : 1);
+  const top = reach * (dy > 0 ? Math.abs(axisX) : 1);
+  const bottom = reach * (dy < 0 ? Math.abs(axisX) : 1);
+  const offsetX = Math.max(left, Math.min(x, viewport.width - right)) - x;
+  const offsetY = Math.max(top, Math.min(y, viewport.height - bottom)) - y;
+  return { start: direction - HALF_FAN, span: Math.PI, offsetX, offsetY };
 }
 
 export function fanSectors(entries, start, span = HALF_FAN * 2) {

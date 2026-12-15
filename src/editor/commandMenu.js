@@ -18,6 +18,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
   let insertion = null;
   let held = false;
   let center;
+  let primaryLayout;
   let primary = [];
   let secondary = [];
   let branch = null;
@@ -66,8 +67,8 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       }
       [sector.x, sector.y] = polar(radius, (sector.start + sector.end) / 2);
       sector.button = button;
-      button.style.left = `${sector.x}px`;
-      button.style.top = `${sector.y}px`;
+      button.style.left = `${sector.x + primaryLayout.offsetX}px`;
+      button.style.top = `${sector.y + primaryLayout.offsetY}px`;
       button.style.setProperty("--fan-enter-x", `${-sector.x}px`);
       button.style.setProperty("--fan-enter-y", `${-sector.y}px`);
       button.style.setProperty("--fan-enter-delay", `${index * 9}ms`);
@@ -200,16 +201,17 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     const viewportBounds = getViewportBounds();
     const { layout, sectors } = commandFan(items, center, viewportBounds, (primaryBand.inner + primaryBand.outer) / 2);
     primary = sectors;
-    menu.classList.toggle("fan-compact", layout.compact);
+    primaryLayout = layout;
     menu.classList.toggle("fan-held", held);
     menu.classList.remove("fan-expanded");
     menu.style.left = `${center.x}px`;
     menu.style.top = `${center.y}px`;
     const [haloX, haloY] = polar(54, layout.start + layout.span / 2);
-    menu.style.setProperty("--fan-halo-x", `${haloX}px`);
-    menu.style.setProperty("--fan-halo-y", `${haloY}px`);
+    menu.style.setProperty("--fan-halo-x", `${haloX + layout.offsetX}px`);
+    menu.style.setProperty("--fan-halo-y", `${haloY + layout.offsetY}px`);
     drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     drawing.setAttribute("class", "fan-art");
+    drawing.style.translate = `${layout.offsetX}px ${layout.offsetY}px`;
     drawing.setAttribute("viewBox", `${-OUTER} ${-OUTER} ${2 * OUTER} ${2 * OUTER}`);
     drawing.setAttribute("aria-hidden", "true");
     backButton = document.createElement("button");
@@ -280,6 +282,8 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
   }
 
   function primaryAt(x, y) {
+    x -= primaryLayout.offsetX;
+    y -= primaryLayout.offsetY;
     const sector = sectorAt(primary, x, y, primaryBand.inner, primaryBand.outer);
     if (!sector?.path.isPointInFill || typeof DOMPoint === "undefined") return sector;
     return sector.path.isPointInFill(new DOMPoint(x, y)) ? sector : null;
