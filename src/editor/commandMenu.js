@@ -7,7 +7,7 @@ import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY
 
 const icons = {
   Move: "Move", Details: "ListTree", Delete: "Trash2",
-  "Select parent": "Scaling", Add: "Braces", Wrap: "Braces",
+  "Select parent": "Scaling", Add: "GitBranch", Wrap: "GitBranch",
 };
 
 const primaryBand = { inner: 36, outer: PRIMARY_FAN_OUTER };
