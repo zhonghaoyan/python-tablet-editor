@@ -74,8 +74,8 @@ function submenuLayout(entries, center, viewport) {
   const width = Math.max(78, Math.ceil(Math.max(...entries.map(item => item.label.length)) * 7.3 + 20));
   const split = Math.ceil(entries.length / 2);
   const preferredSide = right >= -left ? 1 : -1;
-  const bilateralRoom = Math.min(-left, right) - clearance - width;
-  const bilateral = bilateralRoom >= 16 &&
+  const arcRoom = Math.min(-left, right) - width;
+  const bilateral = arcRoom >= clearance + 16 &&
     split * (height + gap) - gap <= bottom - top;
   const sideRoom = Math.max(right, -left) - clearance;
   const maxRows = Math.max(1, Math.floor((bottom - top + gap) / (height + gap)));
@@ -83,8 +83,8 @@ function submenuLayout(entries, center, viewport) {
     : Math.min(entries.length > 4 && sideRoom >= 2 * width + gap ? split : entries.length, maxRows);
   const columns = Math.ceil(entries.length / rows);
   const barWidth = bilateral ? width : Math.min(width, Math.max(height, (sideRoom - (columns - 1) * gap) / columns));
-  const spareWidth = bilateral ? bilateralRoom : sideRoom - columns * barWidth - (columns - 1) * gap;
-  const centerGap = Math.max(0, Math.min(16, spareWidth / 3));
+  const spareWidth = sideRoom - columns * barWidth - (columns - 1) * gap;
+  const centerGap = Math.max(0, Math.min(4, spareWidth / 3));
   const arcDepth = Math.max(0, Math.min(preferredArcDepth, spareWidth - centerGap));
   const groupHeight = rows * (height + gap) - gap;
   const groupTop = Math.max(top, Math.min(-groupHeight / 2, bottom - groupHeight));
@@ -92,12 +92,20 @@ function submenuLayout(entries, center, viewport) {
   return entries.map((item, index) => {
     const column = Math.floor(index / rows);
     const row = index % rows;
-    const y = groupTop + row * (height + gap) + height / 2;
-    const side = bilateral ? (column % 2 === 0 ? -1 : 1) : preferredSide;
-    const lane = bilateral ? Math.floor(column / 2) : column;
+    const itemsInColumn = Math.min(rows, entries.length - column * rows);
+    const rowPosition = bilateral && itemsInColumn > 1
+      ? row * (rows - 1) / (itemsInColumn - 1)
+      : bilateral && itemsInColumn === 1 ? (rows - 1) / 2 : row;
+    const y = groupTop + rowPosition * (height + gap) + height / 2;
+    if (bilateral) {
+      // Place the inner tips on a circle so the ends of the columns close in.
+      const radius = Math.min(arcRoom, Math.max(43, (rows - 1) * (height + gap) / 2 + 4));
+      const innerEdge = Math.sqrt(Math.max(14 ** 2, radius ** 2 - y ** 2));
+      return { ...item, width, height, x: (column === 0 ? -1 : 1) * (innerEdge + width / 2), y };
+    }
     const verticalOffset = rows > 1 ? (2 * row) / (rows - 1) - 1 : 0;
     const curve = arcDepth * (1 - verticalOffset ** 2);
-    const x = side * (clearance + centerGap + barWidth / 2 + lane * (barWidth + gap) + curve);
+    const x = preferredSide * (clearance + centerGap + barWidth / 2 + column * (barWidth + gap) + curve);
     return { ...item, width: barWidth, height, x, y };
   });
 }
