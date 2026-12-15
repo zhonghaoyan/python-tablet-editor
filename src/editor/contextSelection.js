@@ -9,9 +9,7 @@ const tokenNames = new Set([
 ]);
 
 function isElement(node) {
-  return !node.type.isError && (tokenNames.has(node.name) ||
-    /(?:Expression|Statement|Definition)$/.test(node.name) ||
-    node.name === "ArgList" || node.name === "ParamList");
+  return !node.type.isError && (tokenNames.has(node.name) || node.name.endsWith("Expression"));
 }
 
 function rangeOf(state, node) {

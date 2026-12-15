@@ -2,17 +2,17 @@ import {
   ArrowDown, ArrowLeft, ArrowUp, Brackets, ChevronDown, ChevronRight, Clipboard,
   Command, Copy, Ellipsis, FileCode, FilePlus, FolderClosed, FolderOpen,
   FolderPlus, GitBranch, Hash, ListTree, Move, PanelLeft, Pencil, Play,
-  Redo2, Scaling, Scissors, Square, Trash2, Undo2, X, createElement,
+  Redo2, Scissors, Square, Trash2, Undo2, X, createElement,
 } from "lucide";
 
 const iconNodes = {
-  SelectElement: [
+  ExpandSelection: [
     ["path", { d: "M2 6v12M22 6v12M5 12h14m-11-3-3 3 3 3m8-6 3 3-3 3" }],
   ],
   ArrowDown, ArrowLeft, ArrowUp, Brackets, ChevronDown, ChevronRight, Clipboard,
   Command, Copy, Ellipsis, FileCode, FilePlus, FolderClosed, FolderOpen,
   FolderPlus, GitBranch, Hash, ListTree, Move, PanelLeft, Pencil, Play,
-  Redo2, Scaling, Scissors, Square, Trash2, Undo2, X,
+  Redo2, Scissors, Square, Trash2, Undo2, X,
 };
 
 export function editorIcon(name, size = 22) {

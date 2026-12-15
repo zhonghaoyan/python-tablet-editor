@@ -61,3 +61,15 @@ test("the structure menu can wrap statements but not fragments of a Python expre
   assert.equal(canWrapStatements(state, { from: body.from, to: doc.line(3).to }), true);
   assert.equal(canWrapStatements(state, { from: body.from + 4, to: body.from + 9 }), false);
 });
+
+test("selection expansion never starts with an entire statement", () => {
+  const state = stateFor("if a > b and ready:\n    pass");
+  assert.equal(selectElementAt(state, 0), null);
+  const variable = selectElementAt(state, 3);
+  assert.equal(text(state, variable), "a");
+  const comparison = selectParentOf(state, variable);
+  assert.equal(text(state, comparison), "a > b");
+  const condition = selectParentOf(state, comparison);
+  assert.equal(text(state, condition), "a > b and ready");
+  assert.equal(selectParentOf(state, condition), null);
+});
