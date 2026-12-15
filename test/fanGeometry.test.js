@@ -21,5 +21,9 @@ test("submenu capsules stay horizontal and inside the viewport around the return
       assert.equal(barAt(bars, bar.x, bar.y), bar);
     }
     assert.equal(barAt(bars, 0, 0, 5), null);
+    if (center.x === 384) {
+      assert.ok(Math.abs(bars[1].x) - Math.abs(bars[0].x) >= 24);
+      assert.ok(Math.abs(bars[1].x) - bars[1].width / 2 >= SUBMENU_CENTER_RADIUS + 40);
+    }
   }
 });
