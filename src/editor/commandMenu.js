@@ -3,7 +3,7 @@ import { indentStatements, moveStatement, templateEdit, templates } from "./code
 import { activeSelection, editorHasFocus, lockMenuInput, setStatementRange, touchSelectionSpec } from "./structureSelection.js";
 import { contextualEdit, selectElementAt, selectParentOf } from "./contextSelection.js";
 import { canWrapStatements } from "./pythonSyntax.js";
-import { commandFan, sectorAt, sectorPath, arcPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER, SUBMENU_CENTER_RADIUS } from "./fanGeometry.js";
+import { commandFan, sectorAt, sectorPath, polar, barAt, OUTER, PRIMARY_FAN_OUTER, SUBMENU_CENTER_RADIUS } from "./fanGeometry.js";
 
 const icons = {
   Move: "Move", Details: "ListTree", Delete: "Trash2",
@@ -50,14 +50,6 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     if (!sectors.length) return;
     const radius = (inner + outerRadius) / 2;
     const ns = "http://www.w3.org/2000/svg";
-    const origin = { x: 0, y: 0 };
-    const band = document.createElementNS(ns, "path");
-    band.setAttribute("class", "fan-band");
-    band.setAttribute("d", arcPath(sectors[0].start, sectors.at(-1).end, radius));
-    band.setAttribute("stroke-width", String(outerRadius - inner));
-    band.style.transformOrigin = `${origin.x + OUTER}px ${origin.y + OUTER}px`;
-    drawing.append(band);
-
     for (const [index, sector] of sectors.entries()) {
       const button = document.createElement("button");
       button.type = "button";
@@ -76,13 +68,15 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       sector.button = button;
       button.style.left = `${sector.x}px`;
       button.style.top = `${sector.y}px`;
-      button.style.setProperty("--fan-enter-x", `${origin.x - sector.x}px`);
-      button.style.setProperty("--fan-enter-y", `${origin.y - sector.y}px`);
+      button.style.setProperty("--fan-enter-x", `${-sector.x}px`);
+      button.style.setProperty("--fan-enter-y", `${-sector.y}px`);
       button.style.setProperty("--fan-enter-delay", `${index * 9}ms`);
       if (sector.children) button.setAttribute("aria-expanded", "false");
       const path = document.createElementNS(ns, "path");
       path.setAttribute("d", sectorPath(sector, inner, outerRadius));
       path.setAttribute("class", "fan-sector");
+      path.style.transformOrigin = `${OUTER}px ${OUTER}px`;
+      path.style.setProperty("--fan-enter-delay", `${index * 9}ms`);
       sector.path = path;
       drawing.append(path);
       menu.append(button);
@@ -94,6 +88,7 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       sector.button.classList.toggle("fan-active", sector === active || sector === branch);
       if (sector.path) {
         sector.button.hidden = Boolean(branch);
+        sector.path.classList.toggle("fan-active", sector === active);
       }
       if (sector.children) sector.button.setAttribute("aria-expanded", String(sector === branch));
     }
@@ -268,9 +263,9 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
     }, duration);
   }
 
-  function previewPrimary(sector, dx, dy) {
+  function previewPrimary(sector) {
     const isMove = sector.label === "Move";
-    if (sector === active || (isMove && Math.hypot(dx - sector.x, dy - sector.y) > 16)) {
+    if (sector === active) {
       clearPending();
       return;
     }
@@ -285,8 +280,9 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
   }
 
   function primaryAt(x, y) {
-    return sectorAt(primary, x, y, primaryBand.inner, primaryBand.outer) ??
-      sectorAt(primary, x, y, primaryBand.inner - MENU_HIT_SLOP, primaryBand.outer + MENU_HIT_SLOP);
+    const sector = sectorAt(primary, x, y, primaryBand.inner, primaryBand.outer);
+    if (!sector?.path.isPointInFill || typeof DOMPoint === "undefined") return sector;
+    return sector.path.isPointInFill(new DOMPoint(x, y)) ? sector : null;
   }
 
   function secondaryAt(x, y) {
@@ -311,10 +307,10 @@ export function installCommandMenu({ view, action, menu, caret, details, status 
       active = secondaryAt(dx, dy);
     } else {
       const nearPrimary = primaryAt(dx, dy);
-      if (nearPrimary) previewPrimary(nearPrimary, dx, dy);
+      if (nearPrimary) previewPrimary(nearPrimary);
       else {
         clearPending();
-        if (radius < primaryBand.inner) active = null;
+        active = null;
       }
     }
     if (previous !== active) paint();

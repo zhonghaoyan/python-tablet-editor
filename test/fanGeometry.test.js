@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { barAt, commandFan, SUBMENU_CENTER_RADIUS } from "../src/editor/fanGeometry.js";
+import { barAt, commandFan, polar, sectorAt, sectorPath, SUBMENU_CENTER_RADIUS } from "../src/editor/fanGeometry.js";
 
 test("submenu capsules stay horizontal and inside the viewport around the return zone", () => {
   const viewport = { left: 0, top: 0, width: 768, height: 480 };
@@ -29,5 +29,21 @@ test("submenu capsules stay horizontal and inside the viewport around the return
       assert.equal(bars[0].x, -bars[4].x);
       assert.equal(bars[3].x, -bars[6].x);
     }
+  }
+});
+
+test("primary sectors have independent hit regions with gaps and rounded flat ends", () => {
+  const viewport = { left: 0, top: 0, width: 768, height: 480 };
+  const entries = [{ label: "Add" }, { label: "Expand selection" }];
+  for (const center of [{ x: 384, y: 240 }, { x: 384, y: 12 }, { x: 14, y: 240 }, { x: 754, y: 240 }]) {
+    const { sectors: [first, second] } = commandFan(entries, center, viewport, 52);
+    for (const sector of [first, second]) {
+      assert.equal(sectorAt([first, second], sector.x, sector.y, 36, 68), sector);
+      assert.match(sectorPath(sector, 36, 68), /Q.*L.*Q/);
+      assert.ok(center.x + sector.x >= 0 && center.x + sector.x <= viewport.width);
+      assert.ok(center.y + sector.y >= 0 && center.y + sector.y <= viewport.height);
+    }
+    const [gapX, gapY] = polar(52, (first.end + second.start) / 2);
+    assert.equal(sectorAt([first, second], gapX, gapY, 36, 68), null);
   }
 });

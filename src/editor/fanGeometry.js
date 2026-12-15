@@ -9,20 +9,31 @@ export function polar(radius, angle) {
 export function fanLayout(point, viewport) {
   const x = point.x - viewport.left;
   const y = point.y - viewport.top;
-  const horizontal = x < OUTER ? 1 : viewport.width - x < OUTER ? -1 : 0;
-  const vertical = y < OUTER ? 1 : viewport.height - y < OUTER ? -1 : 0;
-  const compact = Boolean(horizontal && vertical);
-  const half = compact ? Math.PI / 4 : HALF_FAN;
-  const direction = Math.atan2(vertical || (horizontal ? 0 : -1), horizontal);
-  return { start: direction - half, span: 2 * half, compact };
+  const reach = PRIMARY_FAN_OUTER + 4;
+  const horizontal = x < reach ? 1 : viewport.width - x < reach ? -1 : 0;
+  const vertical = y < reach ? 1 : viewport.height - y < reach ? -1 : 0;
+  const direction = Math.atan2(vertical || -1, horizontal);
+  const step = Math.PI / 180;
+  const fits = angle => {
+    const [dx, dy] = polar(reach, angle);
+    return x + dx >= 0 && x + dx <= viewport.width && y + dy >= 0 && y + dy <= viewport.height;
+  };
+  let start = direction;
+  let end = direction;
+  while (direction - start < Math.PI && fits(start - step)) start -= step;
+  while (end - direction < Math.PI && fits(end + step)) end += step;
+  const span = Math.min(2 * HALF_FAN, end - start);
+  start = Math.max(start, Math.min(direction - span / 2, end - span));
+  return { start, span, compact: span < 1.8 };
 }
 
 export function fanSectors(entries, start, span = HALF_FAN * 2) {
   const step = span / entries.length;
+  const inset = Math.min(0.09, step * 0.16) / 2;
   return entries.map((entry, index) => ({
     ...entry,
-    start: start + index * step,
-    end: start + (index + 1) * step,
+    start: start + index * step + inset,
+    end: start + (index + 1) * step - inset,
   }));
 }
 
@@ -31,32 +42,25 @@ export function sectorAt(sectors, x, y, inner, outer) {
   const radius = Math.hypot(x, y);
   if (!sectors.length || radius < inner || radius > outer) return null;
   const angle = Math.atan2(y, x);
-  const sector = sectors.find(({ start, end }) => ((angle - start) % TAU + TAU) % TAU <= end - start);
-  if (sector) return sector;
-
-  // The rounded ends are part of the first and last command.
-  const first = sectors[0];
-  const last = sectors.at(-1);
-  const centerRadius = (inner + outer) / 2;
-  for (const [item, capAngle] of [[first, first.start], [last, last.end]]) {
-    const [capX, capY] = polar(centerRadius, capAngle);
-    if (Math.hypot(x - capX, y - capY) <= (outer - inner) / 2) return item;
-  }
-  return null;
+  return sectors.find(({ start, end }) => ((angle - start) % TAU + TAU) % TAU <= end - start) ?? null;
 }
 
-export function arcPath(start, end, radius) {
-  const a = polar(radius, start);
-  const b = polar(radius, end);
-  return `M ${a.join(" ")} A ${radius} ${radius} 0 ${end - start > Math.PI ? 1 : 0} 1 ${b.join(" ")}`;
-}
-
-export function sectorPath(sector, inner, outer) {
-  const a = polar(outer, sector.start);
-  const b = polar(outer, sector.end);
-  const c = polar(inner, sector.end);
-  const d = polar(inner, sector.start);
-  return `M ${a.join(" ")} A ${outer} ${outer} 0 0 1 ${b.join(" ")} L ${c.join(" ")} A ${inner} ${inner} 0 0 0 ${d.join(" ")} Z`;
+export function sectorPath({ start, end }, inner, outer) {
+  const corner = Math.min(3, inner * (end - start) / 4);
+  const outerAngle = corner / outer;
+  const innerAngle = corner / inner;
+  const point = (r, angle) => polar(r, angle).join(" ");
+  return [
+    `M ${point(outer, start + outerAngle)}`,
+    `A ${outer} ${outer} 0 0 1 ${point(outer, end - outerAngle)}`,
+    `Q ${point(outer, end)} ${point(outer - corner, end)}`,
+    `L ${point(inner + corner, end)}`,
+    `Q ${point(inner, end)} ${point(inner, end - innerAngle)}`,
+    `A ${inner} ${inner} 0 0 0 ${point(inner, start + innerAngle)}`,
+    `Q ${point(inner, start)} ${point(inner + corner, start)}`,
+    `L ${point(outer - corner, start)}`,
+    `Q ${point(outer, start)} ${point(outer, start + outerAngle)} Z`,
+  ].join(" ");
 }
 
 export const SUBMENU_CENTER_RADIUS = 22;

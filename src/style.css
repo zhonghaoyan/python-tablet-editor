@@ -597,17 +597,14 @@ dialog input, dialog select {
   filter: drop-shadow(0 3px 7px #13444033);
 }
 
-#code-menu .fan-band {
-  fill: none;
-  stroke: #e6f2ee;
-  stroke-linecap: round;
-  pointer-events: stroke;
-  animation: fan-segment-reveal 165ms cubic-bezier(0.18, 0.8, 0.3, 1) backwards;
+#code-menu .fan-sector {
+  fill: #e6f2ee;
+  transition: fill 150ms ease;
+  animation: fan-segment-reveal 165ms cubic-bezier(0.18, 0.8, 0.3, 1) var(--fan-enter-delay, 0ms) backwards;
 }
 
-#code-menu .fan-sector {
-  fill: transparent;
-  pointer-events: auto;
+#code-menu .fan-sector.fan-active {
+  fill: #126b65;
 }
 
 #code-menu button {
@@ -674,7 +671,10 @@ dialog input, dialog select {
   z-index: 3;
 }
 
-#code-menu.fan-expanded .fan-band,
+#code-menu button.fan-active:not(.fan-text-bar) {
+  background: transparent;
+}
+
 #code-menu.fan-expanded .fan-sector {
   visibility: hidden;
 }
@@ -688,7 +688,7 @@ dialog input, dialog select {
   animation: none;
 }
 
-#code-menu.fan-held button, #code-menu.fan-held .fan-sector, #code-menu.fan-held .fan-band {
+#code-menu.fan-held button, #code-menu.fan-held .fan-sector {
   pointer-events: none;
 }
 
@@ -893,7 +893,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #code-menu, #code-menu button, #code-menu .fan-band { animation: none; }
+  #code-menu, #code-menu button, #code-menu .fan-sector { animation: none; }
   #code-menu button, #code-menu::before { transition: none; }
 }
 
